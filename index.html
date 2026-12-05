@@ -52,6 +52,7 @@
   .tile .t { margin-top:.35rem; font-size:.88rem; line-height:1.2; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
   .tile .y { font-size:.78rem; color:var(--dim); }
   .tile.dim .poster { opacity:.5; }
+  .hnote { position:absolute; left:6px; bottom:6px; background:rgba(0,0,0,.75); color:#fff; font-size:.7rem; padding:.1rem .45rem; border-radius:999px; }
   .selbar { position:fixed; left:0; right:0; bottom:0; z-index:6; display:flex; gap:.6rem; align-items:center; padding:.8rem 1rem; background:var(--panel); border-top:1px solid var(--line); }
   .selbar .c { flex:1; }
   .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:1rem; margin-bottom:1rem; }
@@ -146,7 +147,13 @@ Object.assign(S, { sort: S.prefs.sort || "new", filter: S.prefs.filter || "all",
 const uidRef = (...p) => doc(db, "users", S.space || S.user.uid, ...p);
 const ownRef = (...p) => doc(db, "users", S.user.uid, ...p);
 const ownSpace = () => !S.space || S.space === S.user.uid;
-const hiddenSet = () => new Set(S.overrides.hidden || []);
+// Hidden for every TV ("hidden") plus hidden for one TV only ("hiddenTv"); a TV needs app 0.40+ for the second kind.
+const hiddenGlobal = () => new Set(S.overrides.hidden || []);
+const hiddenOnTv = tv => new Set(((S.overrides.hiddenTv || {})[tv]) || []);
+const hiddenSet = () => { const s = hiddenGlobal(); for (const id of hiddenOnTv(curTv())) s.add(id); return s; };
+const verParts = v => String(v || "").replace(/-.*$/, "").split(".").map(n => parseInt(n, 10) || 0);
+const verGte = (a, b) => { const x = verParts(a), y = verParts(b); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return true; };
+const TV_HIDE_MIN = "0.40";
 // The TV whose library is shown: the one picked last, else the first linked one.
 const curTv = () => S.devices.some(d => d.id === S.tv) ? S.tv : (S.devices[0]?.id || null);
 function allItems() {
@@ -203,17 +210,40 @@ const names = (ids) => { const m = new Map(); allItems().forEach(i => { m.set(i.
 
 // ---------- writes ----------
 const merge = (ref, data) => setDoc(ref, data, { merge: true });
-async function hideIds(ids) { await merge(uidRef("data", "overrides"), { hidden: arrayUnion(...ids) }); }
-async function unhideIds(ids) { await merge(uidRef("data", "overrides"), { hidden: arrayRemove(...ids) }); }
+async function hideIds(ids, scope = "all") {
+  const tv = curTv();
+  if (scope === "tv" && tv) await merge(uidRef("data", "overrides"), { hiddenTv: { [tv]: arrayUnion(...ids) } });
+  else await merge(uidRef("data", "overrides"), { hidden: arrayUnion(...ids) });
+}
+// Unhiding takes the item off the "all TVs" list and off the selected TV's own list.
+async function unhideIds(ids) {
+  const tv = curTv();
+  await merge(uidRef("data", "overrides"), { hidden: arrayRemove(...ids), ...(tv ? { hiddenTv: { [tv]: arrayRemove(...ids) } } : {}) });
+}
 async function renameItem(id, text) { await merge(uidRef("data", "overrides"), { titles: { [id]: text ? text : deleteField() } }); }
 async function chooseMatch(id, m) { await merge(uidRef("data", "overrides"), { tmdb: { [id]: { id: m.id, type: m.type, title: m.title, year: m.year || null, poster: m.poster || null } } }); }
 async function resetMatch(id) { await merge(uidRef("data", "overrides"), { tmdb: { [id]: deleteField() } }); }
 
 function confirmHide(ids, then) {
   const n = names(ids), shown = n.slice(0, 5).map(esc).join("<br>"), more = n.length > 5 ? `<br>…and ${n.length - 5} more` : "";
-  S.modal = { type: "confirm", title: `Hide ${ids.length === 1 ? "this" : ids.length + " items"}?`,
-    body: `${shown}${more}<p class="dim">They disappear from the TV but stay in Google Drive. You can bring them back any time from <b>Hidden</b>.</p>`,
-    ok: "Hide", run: async () => { await hideIds(ids); S.sel.clear(); S.selecting = false; toast(`Hidden. The TV updates within a couple of minutes.`); if (then) then(); } };
+  const dev = S.devices.find(d => d.id === curTv()), many = allDevices().length > 1;
+  // With one TV there is nothing to choose. With several, hiding on just one needs that TV on app 0.40 or newer.
+  const ready = !many || !dev || verGte(dev.appVersion, TV_HIDE_MIN);
+  const tvName = esc(dev?.name || "this TV");
+  const choice = many ? `<p style="margin:.9rem 0 .3rem"><b>Hide on</b></p>
+    <label style="display:block;margin:.3rem 0"><input type="radio" name="hs" data-act="hs-scope" data-v="tv" ${ready ? "checked" : "disabled"}> Only ${tvName}</label>
+    <label style="display:block;margin:.3rem 0"><input type="radio" name="hs" data-act="hs-scope" data-v="all" ${ready ? "" : "checked"}> All my TVs</label>
+    ${ready ? "" : `<p class="dim" style="font-size:.85rem">${tvName} needs app v${TV_HIDE_MIN} or newer to hide on one TV only. Update it under Settings → App update on the TV.</p>`}` : "";
+  const modal = { type: "confirm", title: `Hide ${ids.length === 1 ? "this" : ids.length + " items"}?`,
+    body: `${shown}${more}<p class="dim">They disappear from the TV but stay in Google Drive. You can bring them back any time from <b>Hidden</b>.</p>${choice}`,
+    ok: "Hide", scope: many && ready ? "tv" : "all" };
+  modal.run = async () => {
+    await hideIds(ids, modal.scope);
+    S.sel.clear(); S.selecting = false;
+    toast(modal.scope === "tv" ? `Hidden on ${dev?.name || "this TV"} only. It updates within a minute or so.` : `Hidden. The TV updates within a couple of minutes.`);
+    if (then) then();
+  };
+  S.modal = modal;
   render();
 }
 
@@ -450,6 +480,7 @@ function tile(it, opts = {}) {
     <div class="poster">${d.poster ? `<img loading="lazy" src="${esc(d.poster)}" alt="">` : `<div class="noposter">🎬</div>`}
     ${it.kind === "series" ? `<span class="badge">${visibleEps(it).length} ep</span>` : ""}${isW(it.id) ? `<span class="wbadge">✓ Watched</span>` : tvDone(it) ? `<span class="wbadge">✓ Finished</span>` : ""}
     ${it.kind !== "series" && prog(it) > 0.02 && prog(it) < 0.9 ? `<div class="pbar"><i style="width:${Math.round(prog(it) * 100)}%"></i></div>` : ""}
+    ${opts.note ? `<span class="hnote">${esc(opts.note)}</span>` : ""}
     ${S.selecting ? `<span class="check">${sel ? "✓" : ""}</span>` : ""}</div>
     <div class="t">${esc(d.title)}</div><div class="y">${esc(d.year || "")}${it.kind === "series" ? " · series" : ""}</div></div>`;
 }
@@ -537,7 +568,7 @@ function hiddenView() {
   const groups = items.filter(i => i.kind === "series" && !hs.has(i.id)).map(s => ({ s, eps: (s.episodes || []).filter(e => hs.has(e.id)) })).filter(g => g.eps.length);
   if (!top.length && !groups.length) return `<div class="card"><b>Nothing is hidden.</b><p class="dim">Films, series and episodes you hide show up here, so you can bring them back.</p></div>`;
   return `<div class="tools"><button class="btn ${S.selecting ? "gold" : ""}" data-act="select">${S.selecting ? "Done" : "Select"}</button></div>
-    ${top.length ? `<h3>Films and series</h3><div class="grid">${top.map(i => tile(i, { dim: true })).join("")}</div>` : ""}
+    ${top.length ? `<h3>Films and series</h3><div class="grid">${top.map(i => tile(i, { dim: true, note: allDevices().length > 1 ? (hiddenGlobal().has(i.id) ? "All TVs" : "This TV") : "" })).join("")}</div>` : ""}
     ${groups.map(g => `<h3>${esc(disp(g.s).title)} <span class="dim">· hidden episodes</span></h3><div class="card">${g.eps.map(e => `<div class="row" ${S.selecting ? `data-act="epsel" data-id="${esc(e.id)}"` : ""}>
       ${S.selecting ? `<input type="checkbox" ${S.sel.has(e.id) ? "checked" : ""} style="pointer-events:none">` : ""}
       <div class="grow"><b>${esc(epLabel(e))}</b><div class="sub">${esc(e.name)}</div></div>
@@ -864,6 +895,7 @@ const A = {
     run: async () => { await Promise.all(list.map(n => deleteDoc(doc(db, "users", n.space, "notifications", n.id)).catch(() => {}))); toast("Cleared."); } }; render(); },
   "dismiss-popup": el => { S.popups.splice(+el.dataset.i, 1); render(); },
   "allow-alerts": async () => { try { const r = await Notification.requestPermission(); toast(r === "granted" ? "Alerts allowed." : "Alerts were not allowed."); } catch (e) { toast("This browser can't show alerts."); } render(); },
+  "hs-scope": el => { if (S.modal) S.modal.scope = el.dataset.v; },
   "pick-tv": el => {
     const id = el.dataset.id, sp = el.dataset.sp || S.user.uid;
     try { localStorage.setItem("pr_tv", id); } catch (e) {}
