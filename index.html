@@ -71,6 +71,7 @@
   .modal { background:var(--panel); width:100%; max-width:560px; max-height:92vh; overflow:auto; border-radius:18px 18px 0 0; padding:1.2rem; }
   @media (min-width:700px) { .modal-bg { align-items:center; } .modal { border-radius:18px; } }
   .modal-x { position:fixed; top:14px; right:14px; z-index:21; width:44px; height:44px; border-radius:50%; border:0; background:rgba(40,32,30,.92); color:#fff; font-size:20px; line-height:1; cursor:pointer; box-shadow:0 2px 10px rgba(0,0,0,.5); }
+  .ytbadge { position:absolute; right:6px; bottom:6px; background:#e62117; color:#fff; font-size:.62rem; font-weight:700; padding:.08rem .4rem; border-radius:.3rem; }
   .wbadge { position:absolute; left:6px; top:6px; background:rgba(111,207,151,.92); color:#07210f; font-size:.72rem; font-weight:700; padding:.1rem .45rem; border-radius:999px; }
   .credit { color:var(--dim); font-size:.75rem; line-height:1.4; text-align:center; margin:2rem 0 5rem; }
   .sect { margin:1.4rem 0 .6rem; font:700 1.05rem Georgia,serif; color:var(--gold); }
@@ -159,7 +160,13 @@ const curTv = () => S.devices.some(d => d.id === S.tv) ? S.tv : (S.devices[0]?.i
 function allItems() {
   const m = new Map();
   const tv = curTv();
-  for (const [cid, c] of Object.entries(S.chunks)) { if (tv && !cid.startsWith(tv + "_")) continue; for (const it of (c.items || [])) m.set(it.id, it); }
+  const yts = S.overrides.youtube || {};
+  for (const [cid, c] of Object.entries(S.chunks)) { if (tv && !cid.startsWith(tv + "_")) continue; for (const it of (c.items || [])) { if (it.youtube && !yts[String(it.id).slice(3)]) continue; m.set(it.id, it); } }
+  for (const [vid, e] of Object.entries(yts)) {
+    const id = "yt:" + vid;
+    if (m.has(id) || (tv && e.tvs && e.tvs.length && !e.tvs.includes(tv))) continue;
+    m.set(id, { id, kind: "film", title: e.title, searchTitle: e.title, youtube: true, added: new Date(e.at || 0).toISOString(), fileName: "YouTube video " + vid, matched: !!(S.overrides.tmdb || {})[id] });
+  }
   return [...m.values()];
 }
 function disp(it) {
@@ -374,6 +381,33 @@ async function candidates(item) {
   return list.slice(0, 8);
 }
 
+// ---------- YouTube films ----------
+function ytId(text) {
+  const t = String(text || "").trim();
+  const m = t.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/|v\/))([A-Za-z0-9_-]{11})/i);
+  if (m) return m[1];
+  return /^[A-Za-z0-9_-]{11}$/.test(t) ? t : null;
+}
+// "Piku (2015) | Full Movie | HD" -> the film name and, if it is in there, the year.
+function ytClean(raw) {
+  let t = String(raw || "");
+  const ym = t.match(/\b(19|20)\d{2}\b/), year = ym ? +ym[0] : null;
+  t = t.split(/\s*[|｜]\s*/)[0];
+  t = t.replace(/[\[(【][^\])】]*[\])】]/g, " ");
+  t = t.replace(/\b(full\s+(hd\s+)?(movie|film)|full\s+hd|with\s+(english\s+)?subtitles?|english\s+subtitles?|eng\s+sub|hd|4k|1080p|720p|480p|official|new\s+release|superhit|blockbuster|(malayalam|tamil|telugu|hindi|kannada|bengali|marathi)\s+(full\s+)?(movie|film|dubbed))\b/ig, " ");
+  t = t.replace(/\b(19|20)\d{2}\b/g, " ").replace(/[-–—:,]+\s*$/, "").replace(/\s{2,}/g, " ").trim();
+  return { title: t || String(raw || "").trim(), year };
+}
+async function ytSearch(m, q, year) {
+  m.sloading = true; m.error = null; render();
+  try {
+    let res = await tmdb("/search/movie", year ? { query: q, year } : { query: q });
+    if (!(res.results || []).length && year) res = await tmdb("/search/movie", { query: q });
+    m.results = (res.results || []).slice(0, 8).map(r => asMatch(r, "movie")); m.chosen = m.results.length ? 0 : null;
+  } catch (e) { m.error = "Couldn't search TMDB: " + e.message; m.results = []; m.chosen = null; }
+  m.sloading = false; if (S.modal === m) render();
+}
+
 // ---------- link a TV ----------
 // Codes are shown as ABCD-EFGH; typing is forgiving: any case, any dashes or spaces.
 const fmtCode = v => { const c = String(v || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 8); return c.length > 4 ? c.slice(0, 4) + "-" + c.slice(4) : c; };
@@ -479,6 +513,7 @@ function tile(it, opts = {}) {
   return `<div class="tile ${sel ? "sel" : ""} ${opts.dim ? "dim" : ""}" data-act="tile" data-id="${esc(it.id)}">
     <div class="poster">${d.poster ? `<img loading="lazy" src="${esc(d.poster)}" alt="">` : `<div class="noposter">🎬</div>`}
     ${it.kind === "series" ? `<span class="badge">${visibleEps(it).length} ep</span>` : ""}${isW(it.id) ? `<span class="wbadge">✓ Watched</span>` : tvDone(it) ? `<span class="wbadge">✓ Finished</span>` : ""}
+    ${it.youtube ? `<span class="ytbadge">▶ YouTube</span>` : ""}
     ${it.kind !== "series" && prog(it) > 0.02 && prog(it) < 0.9 ? `<div class="pbar"><i style="width:${Math.round(prog(it) * 100)}%"></i></div>` : ""}
     ${opts.note ? `<span class="hnote">${esc(opts.note)}</span>` : ""}
     ${S.selecting ? `<span class="check">${sel ? "✓" : ""}</span>` : ""}</div>
@@ -517,6 +552,7 @@ function libraryView() {
     <select id="filter">${[["all", "All"], ["unwatched", "Unwatched"], ["watched", "Watched"]].map(([v, l]) => `<option value="${v}" ${S.filter === v ? "selected" : ""}>${l}</option>`).join("")}</select>
     <button class="btn ${S.selecting ? "gold" : ""}" data-act="select">${S.selecting ? "Done" : "Select"}</button>
     <label class="grp"><input type="checkbox" id="grp" ${S.group ? "checked" : ""}> Films and series in separate sections</label>
+    <button class="btn" data-act="yt-add">＋ YouTube film</button>
     <button class="btn ghost" data-act="refresh-tv" title="Ask the TV to rescan Google Drive now">↻ Refresh TV</button></div>
     <div id="gridbox">${gridHtml()}</div>`;
 }
@@ -678,7 +714,7 @@ function modalHtml() {
       <div class="sub dim" style="word-break:break-all;margin-top:.4rem">${esc(it.fileName || "")}</div></div></div>
       <div class="btns" style="justify-content:flex-start">${hiddenSet().has(it.id) ? `<button class="btn gold" data-act="unhide-one" data-id="${esc(it.id)}">Unhide</button>` : `<button class="btn" data-act="hide-one" data-id="${esc(it.id)}">Hide</button>`}<button class="btn" data-act="rename" data-id="${esc(it.id)}">Rename</button>
       <button class="btn" data-act="refetch" data-id="${esc(it.id)}">Refetch details</button>${d.chosen ? `<button class="btn ghost" data-act="reset-match" data-id="${esc(it.id)}">Back to automatic</button>` : ""}
-      <button class="btn" data-act="watch-one" data-id="${esc(it.id)}">${isW(it.id) ? "Mark as unwatched" : "Mark as watched"}</button>${DELETE_ENABLED ? `<button class="btn red" data-act="delete-one" data-id="${esc(it.id)}">Delete from Drive</button>` : ""}<button class="btn ghost" data-act="modal-close">Close</button></div>`;
+      <button class="btn" data-act="watch-one" data-id="${esc(it.id)}">${isW(it.id) ? "Mark as unwatched" : "Mark as watched"}</button>${it.youtube ? `<button class="btn red" data-act="yt-remove" data-id="${esc(it.id)}">Remove YouTube film</button>` : DELETE_ENABLED ? `<button class="btn red" data-act="delete-one" data-id="${esc(it.id)}">Delete from Drive</button>` : ""}<button class="btn ghost" data-act="modal-close">Close</button></div>`;
   } else if (m.type === "rename") {
     inner = `<h3>Rename</h3><p class="dim">Changes the name shown on the TV. The file in Google Drive keeps its name.</p>
       <input class="txt" id="rn" style="width:100%" value="${esc(m.value)}"><div class="btns">${m.hasOverride ? `<button class="btn ghost" data-act="rename-reset">Use original name</button>` : ""}
@@ -705,6 +741,20 @@ function modalHtml() {
       ${m.typed ? `<p>Type <b>DELETE</b> to confirm:</p><input class="txt" id="dc" style="width:100%" autocomplete="off" autocapitalize="characters">` : ""}
       ${m.error ? `<p class="chip bad">${esc(m.error)}</p>` : ""}
       <div class="btns"><button class="btn ghost" data-act="modal-close" ${m.busy ? "disabled" : ""}>Cancel</button><button class="btn red" data-act="delete-go" ${m.busy ? "disabled" : ""}>${m.busy ? `Deleting… ${m.progress}/${m.files.length}` : "Move to Trash"}</button></div>`;
+  } else if (m.type === "yt-add") {
+    const devs = allDevices(), spaces = [...new Set(devs.map(d => d.space))];
+    inner = `<h3>Add a YouTube film</h3><p class="dim">Paste the link of a film on YouTube. It then shows in the gallery on the TVs you choose, and plays inside the app.</p>
+      <div class="tools"><input class="txt" id="ytl" style="flex:1;min-width:0" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off" value="${esc(m.link || "")}"><button class="btn gold" data-act="yt-look">Look up</button></div>`;
+    if (m.error) inner += `<p class="chip bad">${esc(m.error)}</p>`;
+    if (m.vid) {
+      inner += `<div class="cand on"><img src="https://i.ytimg.com/vi/${esc(m.vid)}/mqdefault.jpg" alt=""><div><b>${esc(m.ytTitle || "YouTube video")}</b><div class="sub dim">youtube.com/watch?v=${esc(m.vid)}</div></div></div>
+        <p class="dim" style="margin:.8rem 0 .3rem">Film name, to get its poster and story from TMDB. Change it if the suggestions are wrong:</p>
+        <div class="tools"><input class="txt" id="ytq" style="flex:1;min-width:0" autocomplete="off" value="${esc(m.q || "")}"><button class="btn" data-act="yt-search">Search</button></div>`;
+      inner += m.sloading ? `<p class="dim">Searching…</p>` : m.results ? ((m.results.map((c, i) => candHtml(c, `data-act="yt-pick" data-i="${i}"`, m.chosen === i)).join("")) || `<p class="dim">No results. Try different words. Or just add it, and it shows with the name above.</p>`) : "";
+      if (m.results && m.results.length) inner += `<p class="dim">Tap the right one. Tap it again to add the film with the plain name instead.</p>`;
+      inner += `<p class="dim" style="margin:.8rem 0 .3rem">Show it on:</p>` + (devs.length ? spaces.map(sp => `${spaces.length > 1 ? `<div class="sub dim" style="margin-top:.4rem">${esc(spaceName(sp))}</div>` : ""}${devs.filter(d => d.space === sp).map(d => `<label class="grp" style="display:block;margin:.25rem 0"><input type="checkbox" data-act="yt-tv" data-k="${esc(sp + "|" + d.id)}" ${m.tvs.has(sp + "|" + d.id) ? "checked" : ""}> ${isOnline(d) ? "🟢" : "⚪"} ${esc(d.name || "TV")}</label>`).join("")}`).join("") : `<p class="dim">No TV is linked yet.</p>`);
+    }
+    inner += `<div class="btns"><button class="btn ghost" data-act="modal-close" ${m.busy ? "disabled" : ""}>Cancel</button><button class="btn gold" data-act="yt-go" ${m.vid && m.tvs.size && !m.busy ? "" : "disabled"}>${m.busy ? "Adding…" : "Add film"}</button></div>`;
   } else if (m.type === "tvname") {
     inner = `<h3>Rename this TV</h3><p class="dim">Only changes the name shown here.</p><input class="txt" id="tn" style="width:100%" maxlength="40" value="${esc(m.value)}">
       <div class="btns"><button class="btn ghost" data-act="modal-close">Cancel</button><button class="btn gold" data-act="tvname-save">Save</button></div>`;
@@ -774,6 +824,55 @@ const A = {
   "rename-save": async () => { const v = document.getElementById("rn").value.trim(), it = S.modal.item; await renameItem(it.id, v && v !== it.title ? v : ""); closeModal(); toast("Renamed."); },
   "rename-reset": async () => { await renameItem(S.modal.item.id, ""); closeModal(); toast("Original name restored."); },
   refetch: el => openRefetch(find(el.dataset.id)),
+  "yt-add": () => {
+    const d0 = allDevices().find(d => d.id === curTv());
+    S.modal = { type: "yt-add", link: "", vid: null, ytTitle: "", q: "", year: null, results: null, chosen: null, tvs: new Set(d0 ? [d0.space + "|" + d0.id] : []), error: null }; render();
+  },
+  "yt-look": async () => {
+    const m = S.modal, text = (document.getElementById("ytl")?.value || "").trim(); if (!m) return;
+    m.link = text; m.error = null; m.results = null; m.chosen = null;
+    const vid = ytId(text);
+    if (!vid) { m.vid = null; m.error = "That doesn't look like a YouTube link. It should look like youtube.com/watch?v=… or youtu.be/…"; return render(); }
+    m.vid = vid; m.ytTitle = ""; m.sloading = true; render();
+    try {
+      const r = await fetch("https://www.youtube.com/oembed?format=json&url=" + encodeURIComponent("https://www.youtube.com/watch?v=" + vid));
+      if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? "This video can't be added: its owner has blocked it, or it is private." : "YouTube said " + r.status);
+      m.ytTitle = (await r.json()).title || "";
+    } catch (e) { m.error = e.message === "Failed to fetch" ? "Couldn't reach YouTube. You can still type the film name below." : e.message; }
+    const c = ytClean(m.ytTitle); m.q = c.title; m.year = c.year;
+    if (S.modal === m && m.q) await ytSearch(m, m.q, m.year); else { m.sloading = false; if (S.modal === m) render(); }
+  },
+  "yt-search": async () => {
+    const m = S.modal, q = (document.getElementById("ytq")?.value || "").trim(); if (!m) return;
+    m.q = q; if (!q) { m.error = "Type the film name to search for."; return render(); }
+    await ytSearch(m, q, null);
+  },
+  "yt-pick": el => { const m = S.modal, i = +el.dataset.i; m.chosen = m.chosen === i ? null : i; render(); },
+  "yt-tv": el => { const m = S.modal, k = el.dataset.k; m.tvs.has(k) ? m.tvs.delete(k) : m.tvs.add(k); render(); },
+  "yt-go": async () => {
+    const m = S.modal; if (!m?.vid || !m.tvs.size || m.busy) return;
+    const typed = (document.getElementById("ytq")?.value || m.q || "").trim();
+    const pick = m.chosen != null ? (m.results || [])[m.chosen] : null;
+    const name = (pick ? pick.title : (typed || m.ytTitle || "YouTube film")).trim();
+    m.busy = true; m.error = null; render();
+    try {
+      const bySpace = {};
+      m.tvs.forEach(k => { const [sp, id] = k.split("|"); (bySpace[sp] = bySpace[sp] || []).push(id); });
+      for (const [sp, ids] of Object.entries(bySpace)) {
+        const everyone = allDevices().filter(d => d.space === sp).map(d => d.id);
+        const data = { youtube: { [m.vid]: { title: name, at: Date.now(), tvs: everyone.every(id => ids.includes(id)) ? [] : ids } } };
+        if (pick) data.tmdb = { ["yt:" + m.vid]: { id: pick.id, type: "movie", title: pick.title, year: pick.year || null, poster: pick.poster || null } };
+        await merge(doc(db, "users", sp, "data", "overrides"), data);
+      }
+      closeModal(); toast("Added. It reaches the TVs within a minute.");
+    } catch (e) { m.busy = false; m.error = "Couldn't add it: " + (e.code || e.message); render(); }
+  },
+  "yt-remove": el => {
+    const id = el.dataset.id, vid = id.slice(3);
+    S.modal = { type: "confirm", title: "Remove this YouTube film?", body: `<p>${esc(names([id])[0])} disappears from the TVs. The video on YouTube is not touched.</p>`, ok: "Remove",
+      run: async () => { await merge(uidRef("data", "overrides"), { youtube: { [vid]: deleteField() }, tmdb: { [id]: deleteField() }, titles: { [id]: deleteField() }, hidden: arrayRemove(id) }); toast("Removed."); } };
+    render();
+  },
   "reset-match": async el => { await resetMatch(el.dataset.id); closeModal(); toast("Back to automatic. The TV looks it up again."); },
   "rf-tab": el => { S.modal.tab = el.dataset.t; S.modal.error = null; render(); },
   "rf-spick": el => { S.modal.schosen = +el.dataset.i; render(); },
@@ -914,7 +1013,7 @@ const A = {
 };
 document.addEventListener("click", e => { const el = e.target.closest("[data-act]"); if (!el || el.tagName === "SELECT" || el.type === "checkbox" && el.dataset.act === "set") return; const f = A[el.dataset.act]; if (f) Promise.resolve(f(el, e)).catch(err => toast("Something went wrong: " + (err.message || err))); });
 document.addEventListener("change", e => { const el = e.target; if (el.dataset?.act === "set") A.set(el); if (el.id === "sort" || el.id === "filter" || el.id === "grp") { if (el.id === "sort") S.sort = el.value; else if (el.id === "filter") S.filter = el.value; else S.group = el.checked; savePrefs(); document.getElementById("gridbox").innerHTML = gridHtml(); } });
-document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "rfq") { e.preventDefault(); A["rf-search"](); } });
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "rfq") { e.preventDefault(); A["rf-search"](); } if (e.key === "Enter" && e.target.id === "ytl") { e.preventDefault(); A["yt-look"](); } if (e.key === "Enter" && e.target.id === "ytq") { e.preventDefault(); A["yt-search"](); } });
 document.addEventListener("input", e => { if (e.target.id === "code" || e.target.id === "joincode") { const f = fmtCode(e.target.value); if (e.target.value !== f) e.target.value = f; return; } if (e.target.id === "q") { S.q = e.target.value; document.getElementById("gridbox").innerHTML = gridHtml(); } });
 
 // ---------- back button, install, offline shell ----------
