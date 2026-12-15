@@ -209,6 +209,20 @@ const seen = it => isW(it.id) || tvDone(it);
 const seenMs = d => d.lastSeen?.toMillis ? d.lastSeen.toMillis() : 0;
 const isOnline = d => Date.now() - seenMs(d) < 75000;
 const statusHtml = d => isOnline(d) ? `<span class="on">● Online</span>` : `<span class="off">○ Offline · last seen ${ago(d.lastSeen)}</span>`;
+// Opening the site (or coming back to it) asks every TV you can manage to rescan Google Drive, so the lists
+// here are fresh. At most once a minute; an offline TV picks the request up when it is switched on.
+let autoSyncTimer = 0;
+function autoSyncSoon() { clearTimeout(autoSyncTimer); autoSyncTimer = setTimeout(autoSync, 2000); }
+function autoSync() {
+  if (!S.user) return;
+  const now = Date.now();
+  if (now - (S.lastAutoSync || 0) < 60000) return;
+  const devs = allDevices();
+  if (!devs.length) return;
+  S.lastAutoSync = now;
+  devs.forEach(d => merge(doc(db, "users", d.space, "data", "settings_" + d.id), { refreshAt: now }).catch(() => {}));
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) autoSyncSoon(); });
 function tickStatus() { document.querySelectorAll("[data-ls]").forEach(el => { const d = allDevices().find(x => x.id === el.dataset.ls); if (d) el.innerHTML = statusHtml(d); }); }
 setInterval(tickStatus, 20000);
 const visibleEps = it => (it.episodes || []).filter(e => !hiddenSet().has(e.id));
@@ -344,7 +358,7 @@ function startSpaceWatchers() {
   const w = (ref, fn) => spaceUnsubs.push(onSnapshot(ref, fn, denied));
   w(collection(db, "users", space, "library"), s => { S.chunks = {}; s.forEach(d => S.chunks[d.id] = d.data()); render(); });
   w(doc(db, "users", space, "data", "overrides"), d => { S.overrides = d.exists() ? d.data() : {}; render(); });
-  w(collection(db, "users", space, "devices"), s => { S.devices = s.docs.map(d => ({ id: d.id, ...d.data() })); watchTv(); render(); });
+  w(collection(db, "users", space, "devices"), s => { S.devices = s.docs.map(d => ({ id: d.id, ...d.data() })); watchTv(); render(); autoSyncSoon(); });
 }
 function setSpace(id, tvId, keepView) {
   S.space = id; S.tv = tvId || null; if (!keepView) S.view = "library"; S.selecting = false; S.sel.clear(); S.drawer = false; S.pending = {};
@@ -664,6 +678,7 @@ function settingsView() {
   return `<p class="dim">These are the settings of ${esc(S.devices.find(d => d.id === curTv())?.name || "your TV")}. Each TV has its own. Change what you like, then press <b>Sync to TV</b>. If the TV is off, it applies them when it next starts.</p>
     ${Object.entries(groups).map(([g, list]) => `<h3>${esc(g)}</h3><div class="card">${list.map(s => {
       const v = curVal(s.key), changed = s.key in S.pending;
+      if (s.type === "text") return `<div class="row ${changed ? "changed" : ""}" style="flex-wrap:wrap"><div class="grow">${esc(s.label)}</div><textarea class="txt" rows="4" style="width:100%;margin-top:.4rem" placeholder="https://..." data-act="set" data-key="${esc(s.key)}">${esc(v || "")}</textarea></div>`;
       const ctl = s.type === "bool" ? `<input type="checkbox" class="tog" data-act="set" data-key="${esc(s.key)}" ${v ? "checked" : ""}>` :
         `<select class="set" data-act="set" data-key="${esc(s.key)}">${s.options.map(o => `<option value="${esc(o.value)}" ${String(v) === o.value ? "selected" : ""}>${esc(o.label)}</option>`).join("")}${!s.options.some(o => o.value === String(v)) && v != null ? `<option selected>${esc(v)} (set on the TV)</option>` : ""}</select>`;
       return `<div class="row ${changed ? "changed" : ""}"><div class="grow">${esc(s.label)}</div>${ctl}</div>`; }).join("")}</div>`).join("")}
