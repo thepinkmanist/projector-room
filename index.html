@@ -132,7 +132,7 @@ const CREDIT = `<p class="credit">Film and series details and posters: This prod
 
 const S = {
   user: null, ready: false,
-  space: null, joined: [], members: [], allDevs: {}, notesBy: {}, popups: [], chunks: {}, overrides: {}, settings: null, status: null, devices: [],
+  space: null, joined: [], members: [], allDevs: {}, notesBy: {}, popups: [], chunks: {}, overrides: {}, settings: null, status: null, devices: [], watchGroups: {},
   view: "library", seriesId: null, selecting: false, sel: new Set(),
   q: "", sort: "new", filter: "all", group: true, drawer: false, pending: {}, modal: null, toast: null,
   linkParam: new URLSearchParams(location.search).get("link"),
@@ -346,7 +346,7 @@ function announce(n) {
 }
 function startSpaceWatchers() {
   spaceUnsubs.forEach(u => u()); spaceUnsubs = []; tvUnsubs.forEach(u => u()); tvUnsubs = []; watchedTv = null;
-  Object.assign(S, { chunks: {}, overrides: {}, devices: [], settings: null, status: null });
+  Object.assign(S, { chunks: {}, overrides: {}, devices: [], settings: null, status: null, watchGroups: {} });
   if (!S.user) return;
   const space = S.space || S.user.uid;
   const denied = err => {
@@ -358,6 +358,7 @@ function startSpaceWatchers() {
   const w = (ref, fn) => spaceUnsubs.push(onSnapshot(ref, fn, denied));
   w(collection(db, "users", space, "library"), s => { S.chunks = {}; s.forEach(d => S.chunks[d.id] = d.data()); render(); });
   w(doc(db, "users", space, "data", "overrides"), d => { S.overrides = d.exists() ? d.data() : {}; render(); });
+  w(doc(db, "users", space, "data", "watchGroups"), d => { S.watchGroups = (d.exists() && d.data().groups) || {}; render(); });
   w(collection(db, "users", space, "devices"), s => { S.devices = s.docs.map(d => ({ id: d.id, ...d.data() })); watchTv(); render(); autoSyncSoon(); });
 }
 function setSpace(id, tvId, keepView) {
@@ -699,9 +700,22 @@ function tvsView() {
     <div class="tools"><input class="txt" id="code" placeholder="ABCD-EFGH" maxlength="9" value="${esc(fmtCode(S.linkParam))}" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;letter-spacing:.1em;min-width:160px">
     <button class="btn gold" data-act="link">Link</button><button class="btn" data-act="scan">📷 Scan QR</button></div></div>
     <h3 style="display:none"></h3>${list || `<p class="dim">No TVs linked yet.</p>`}
+    ${watchBlock()}
     ${shareBlock()}
     <div class="card" style="margin-top:1rem"><b>Join someone's TVs</b><p class="dim">Got an invite code from another person? Type it here to manage their TVs with your own Google sign-in.</p>
     <div class="tools"><input class="txt" id="joincode" placeholder="ABCD-EFGH" autocapitalize="characters" autocomplete="off" maxlength="9" style="text-transform:uppercase;letter-spacing:.1em;min-width:160px"><button class="btn gold" data-act="join">Join</button></div></div>`;
+}
+// Which TVs and phones share watched info. Devices in the same group see each other's progress; the rest share nothing.
+const WATCH_GROUPS = ["A", "B", "C", "D", "E", "F"];
+function watchBlock() {
+  if (S.devices.length < 2) return "";
+  const members = g => S.devices.filter(d => S.watchGroups[d.id] === g);
+  return `<h3>Share watched info</h3><div class="card">
+    <p class="dim" style="margin-top:0">Pick the same group for the TVs and phones that should share where a film was left. A device set to <b>Not shared</b> keeps its own progress, even on the same Google account. Needs app 0.55 (TV) or 0.6 (phone) or newer.</p>
+    ${S.devices.map(d => `<div class="row"><div class="grow"><b>${esc(d.name || "TV")}</b> <span class="dim">${esc(d.kind === "mobile" ? "Phone" : d.kind === "guest" ? "Guest TV" : "TV")}</span></div>
+      <select class="set" data-act="wg" data-id="${esc(d.id)}"><option value="">Not shared</option>${WATCH_GROUPS.map(g => `<option value="${g}" ${S.watchGroups[d.id] === g ? "selected" : ""}>Group ${g}</option>`).join("")}</select></div>`).join("")}
+    ${WATCH_GROUPS.filter(g => members(g).length).map(g => `<p class="dim" style="margin:.5rem 0 0"><b>Group ${g}:</b> ${members(g).map(d => esc(d.name || "TV")).join(" · ")}${members(g).length === 1 ? " (nobody to share with yet)" : ""}</p>`).join("")}
+  </div>`;
 }
 function shareBlock() {
   const inv = S.invite && S.invite.expires > Date.now() ? S.invite : null;
@@ -1016,6 +1030,7 @@ const A = {
     if (sp !== (S.space || S.user.uid)) { setSpace(sp, id, true); window.scrollTo(0, 0); return; }
     S.tv = id; watchTv(); S.selecting = false; S.sel.clear(); render(); window.scrollTo(0, 0);
   },
+  wg: async el => { await merge(uidRef("data", "watchGroups"), { groups: { [el.dataset.id]: el.value || deleteField() } }); toast(el.value ? "Saved. The device picks it up within a minute." : "No longer shared."); },
   "rename-tv": el => { const d = allDevices().find(x => x.id === el.dataset.id && x.space === el.dataset.sp); S.modal = { type: "tvname", id: el.dataset.id, sp: el.dataset.sp, value: d?.name || "" }; render(); },
   "tvname-save": async () => { const m = S.modal, v = document.getElementById("tn").value.trim(); if (!v) return; await merge(doc(db, "users", m.sp, "devices", m.id), { name: v }); closeModal(); toast("Renamed."); },
   install: async () => {
@@ -1027,7 +1042,7 @@ const A = {
     run: async () => { await deleteDoc(doc(db, "users", el.dataset.sp, "devices", el.dataset.id)); toast("Removed."); } }; render(); },
 };
 document.addEventListener("click", e => { const el = e.target.closest("[data-act]"); if (!el || el.tagName === "SELECT" || el.type === "checkbox" && el.dataset.act === "set") return; const f = A[el.dataset.act]; if (f) Promise.resolve(f(el, e)).catch(err => toast("Something went wrong: " + (err.message || err))); });
-document.addEventListener("change", e => { const el = e.target; if (el.dataset?.act === "set" && el.tagName !== "TEXTAREA") A.set(el); if (el.id === "sort" || el.id === "filter" || el.id === "grp") { if (el.id === "sort") S.sort = el.value; else if (el.id === "filter") S.filter = el.value; else S.group = el.checked; savePrefs(); document.getElementById("gridbox").innerHTML = gridHtml(); } });
+document.addEventListener("change", e => { const el = e.target; if (el.dataset?.act === "wg") { A.wg(el).catch(err => toast("Something went wrong: " + (err.message || err))); return; } if (el.dataset?.act === "set" && el.tagName !== "TEXTAREA") A.set(el); if (el.id === "sort" || el.id === "filter" || el.id === "grp") { if (el.id === "sort") S.sort = el.value; else if (el.id === "filter") S.filter = el.value; else S.group = el.checked; savePrefs(); document.getElementById("gridbox").innerHTML = gridHtml(); } });
 document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "rfq") { e.preventDefault(); A["rf-search"](); } if (e.key === "Enter" && e.target.id === "ytl") { e.preventDefault(); A["yt-look"](); } if (e.key === "Enter" && e.target.id === "ytq") { e.preventDefault(); A["yt-search"](); } });
 document.addEventListener("input", e => { if (e.target.tagName === "TEXTAREA" && e.target.dataset?.act === "set") { const k = e.target.dataset.key, v = e.target.value, cur = S.status?.current?.[k]; if (String(v) === String(cur ?? "")) delete S.pending[k]; else S.pending[k] = v; const sb = document.querySelector('[data-act="sync"]'); if (sb) sb.disabled = !Object.keys(S.pending).length; return; } if (e.target.id === "code" || e.target.id === "joincode") { const f = fmtCode(e.target.value); if (e.target.value !== f) e.target.value = f; return; } if (e.target.id === "q") { S.q = e.target.value; document.getElementById("gridbox").innerHTML = gridHtml(); } });
 
