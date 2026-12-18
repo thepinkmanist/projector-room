@@ -687,7 +687,7 @@ function settingsView() {
 function tvsView() {
   const own = S.user.uid, groups = [own, ...S.joined.map(j => j.owner)];
   const row = d => `<div class="row"><div class="grow"><b>${esc(d.name || "TV")}</b>
-      <div class="sub"><span data-ls="${esc(d.id)}">${statusHtml(d)}</span></div><div style="margin-top:.35rem">${d.appVersion ? `<span class="chip ok">App v${esc(String(d.appVersion).replace(/-guest$/, ""))}</span>` : `<span class="chip warn">Version unknown</span>`}<span class="chip">${esc(d.kind === "guest" ? "Guest app" : "Home app")}</span><span class="chip">ID ${esc(d.id.slice(-4))}</span></div>
+      <div class="sub"><span data-ls="${esc(d.id)}">${statusHtml(d)}</span></div><div style="margin-top:.35rem">${d.appVersion ? `<span class="chip ok">App v${esc(String(d.appVersion).replace(/-guest$/, ""))}</span>` : `<span class="chip warn">Version unknown</span>`}<span class="chip">${esc(d.kind === "guest" ? "Guest app" : d.kind === "mobile" ? "Phone app" : "Home app")}</span><span class="chip">ID ${esc(d.id.slice(-4))}</span></div>
       <div class="actions"><button class="btn ${d.muted ? "ghost" : ""}" data-act="mute-tv" data-id="${esc(d.id)}" data-sp="${esc(d.space)}">${d.muted ? "🔕 Muted" : "🔔 Alerts on"}</button><button class="btn gold" data-act="refresh-tv" data-id="${esc(d.id)}" data-sp="${esc(d.space)}">↻ Sync library</button><button class="btn ghost" data-act="rename-tv" data-id="${esc(d.id)}" data-sp="${esc(d.space)}">Rename</button><button class="btn ghost" data-act="remove-tv" data-id="${esc(d.id)}" data-sp="${esc(d.space)}">Remove</button></div></div></div>`;
   const list = groups.map(sp => {
     const devs = S.allDevs[sp] || [];
