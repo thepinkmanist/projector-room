@@ -236,6 +236,11 @@ function magnetKey(keys, hash, index, main = false) {
 // A magnet film is asked about after 30 days, and again 30 days after each Keep.
 const MAGNET_DAYS = 30;
 const magnetOld = (e, now) => !!e.at && now - Math.max(e.at, e.keptAt || 0) >= MAGNET_DAYS * 86400000;
+// Every linked device that has the film finished it and removed it, after it was last added or kept.
+function magnetDone(key, e, gone, deviceIds) {
+  const on = (e.tvs || []).filter(t => deviceIds.includes(t)), since = Math.max(e.at || 0, e.keptAt || 0);
+  return on.length > 0 && on.every(t => (gone[t]?.[key] || 0) > since);
+}
 // </pure>
 
 // ---------- data helpers ----------
@@ -462,9 +467,21 @@ function startSpaceWatchers() {
   };
   const w = (ref, fn) => spaceUnsubs.push(onSnapshot(ref, fn, denied));
   w(collection(db, "users", space, "library"), s => { S.chunks = {}; s.forEach(d => S.chunks[d.id] = d.data()); render(); });
-  w(doc(db, "users", space, "data", "overrides"), d => { S.overrides = d.exists() ? d.data() : {}; render(); });
+  w(doc(db, "users", space, "data", "overrides"), d => { S.overrides = d.exists() ? d.data() : {}; render(); mgSweep(); });
   w(doc(db, "users", space, "data", "watchGroups"), d => { S.watchGroups = (d.exists() && d.data().groups) || {}; render(); });
-  w(collection(db, "users", space, "devices"), s => { S.devices = s.docs.map(d => ({ id: d.id, ...d.data() })); watchTv(); render(); autoSyncSoon(); });
+  w(collection(db, "users", space, "devices"), s => { S.devices = s.docs.map(d => ({ id: d.id, ...d.data() })); watchTv(); render(); autoSyncSoon(); mgSweep(); });
+}
+// Deletes the magnet films all their devices are done with. Looks once each time the page opens or the space changes.
+let mgSwept = null;
+async function mgSweep() {
+  const space = S.space || S.user?.uid, mags = Object.entries(S.overrides.magnets || {}); if (!S.user || !mags.length || !S.devices.length || mgSwept === space) return; mgSwept = space;
+  try {
+    const ids = S.devices.map(d => d.id), need = ids.filter(i => mags.some(([, e]) => (e.tvs || []).includes(i))), gone = {};
+    await Promise.all(need.map(async i => { gone[i] = (await getDoc(doc(db, "users", space, "data", "settingsStatus_" + i))).data()?.magnetsGone || {}; }));
+    for (const [key, e] of mags) if (magnetDone(key, e, gone, ids)) {
+      const id = "mg:" + key; await merge(doc(db, "users", space, "data", "overrides"), { magnets: { [key]: deleteField() }, tmdb: { [id]: deleteField() }, titles: { [id]: deleteField() }, hidden: arrayRemove(id) });
+    }
+  } catch (err) { console.warn("magnet cleanup", err.code || err.message); }
 }
 function setSpace(id, tvId, keepView) {
   S.space = id; S.tv = tvId || null; if (!keepView) S.view = "library"; S.selecting = false; S.sel.clear(); S.drawer = false; S.pending = {};
