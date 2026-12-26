@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>Projector Room</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -18,7 +18,11 @@
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
   button { font:inherit; color:inherit; cursor:pointer; }
-  .btn { border:0; border-radius:999px; padding:.65rem 1.1rem; background:#2b211e; font-weight:600; }
+  svg.i { width:22px; height:22px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .btn svg.i { width:18px; height:18px; }
+  .btn { border:0; border-radius:999px; padding:.55rem 1.1rem; min-height:44px; background:#2b211e; font-weight:600; display:inline-flex; align-items:center; justify-content:center; gap:.45rem; white-space:nowrap; }
+  .btn:active, .navb:active, .act:active { opacity:.75; }
+  :focus-visible { outline:3px solid var(--gold); outline-offset:2px; }
   .btn.gold { background:var(--gold); color:#1a1109; }
   .btn.red { background:var(--red); color:#fff; }
   .btn.ghost { background:transparent; border:1px solid var(--line); }
@@ -26,9 +30,30 @@
   .center { min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:2rem; gap:1rem; }
   .logo { font:800 2.4rem Georgia,"Playfair Display",serif; color:var(--gold); letter-spacing:.02em; }
   .dim { color:var(--dim); }
-  .bar { position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:.75rem; padding:.7rem 1rem; background:rgba(15,10,8,.95); border-bottom:1px solid var(--line); }
+  .bar { position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:.75rem; padding:.45rem 1rem; min-height:60px; background:rgba(15,10,8,.95); border-bottom:1px solid var(--line); }
   .bar h1 { margin:0; font:700 1.15rem Georgia,serif; color:var(--gold); flex:1; }
-  .icon { background:none; border:0; font-size:1.5rem; padding:.2rem .5rem; }
+  .icon { background:none; border:0; min-width:44px; min-height:44px; padding:0; display:inline-flex; align-items:center; justify-content:center; border-radius:50%; position:relative; }
+  .tvsel { background:#2b211e; color:var(--text); border:1px solid var(--line); border-radius:999px; min-height:44px; padding:0 .9rem; font:inherit; max-width:46vw; }
+  .navbar { position:fixed; left:0; right:0; bottom:0; z-index:6; display:flex; background:rgba(26,19,17,.98); border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); }
+  .navb { flex:1; background:none; border:0; min-height:60px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.15rem; font-size:.78rem; color:var(--dim); position:relative; white-space:nowrap; }
+  .navb.on { color:var(--gold); font-weight:600; }
+  .navb .n { position:absolute; top:6px; left:calc(50% + 8px); background:var(--red); color:#fff; border-radius:999px; font-size:.7rem; padding:0 .4rem; }
+  .act { display:flex; width:100%; align-items:center; gap:.9rem; min-height:52px; background:none; border:0; border-bottom:1px solid var(--line); text-align:left; padding:.4rem .2rem; font-size:1rem; }
+  .act:last-of-type { border-bottom:0; } .act.red { color:var(--bad); } .act .n { margin-left:auto; color:var(--dim); font-size:.9rem; }
+  .fold { background:var(--panel); border:1px solid var(--line); border-radius:12px; margin-bottom:.8rem; }
+  .fold > button { display:flex; width:100%; align-items:center; gap:.6rem; min-height:54px; background:none; border:0; padding:.4rem 1rem; text-align:left; font-weight:600; }
+  .fold > button .dim { margin-left:auto; font-weight:400; font-size:.88rem; text-align:right; } .fold > button svg { width:18px; height:18px; transition:transform .2s; color:var(--dim); }
+  .fold.open > button svg { transform:rotate(90deg); } .fold .in { padding:0 1rem 1rem; }
+  .empty { text-align:center; padding:3rem 1rem; color:var(--dim); } .empty b { color:var(--text); font-size:1.1rem; } .empty .btn { margin-top:1rem; }
+  .steps { list-style:none; padding:0; margin:.8rem 0; } .steps li { display:flex; gap:.7rem; align-items:center; min-height:36px; color:var(--dim); } .steps li.now { color:var(--text); font-weight:600; } .steps li.ok { color:var(--ok); }
+  .spin { width:18px; height:18px; border-radius:50%; border:3px solid #4a3a34; border-top-color:var(--gold); animation:sp 1s linear infinite; flex:none; } @keyframes sp { to { transform:rotate(360deg); } }
+  .verdict { border-radius:14px; padding:1rem; margin:.8rem 0; border:1px solid var(--line); background:#221916; } .verdict b { font-size:1.2rem; display:block; }
+  .verdict.good { border-color:var(--ok); } .verdict.good b { color:var(--ok); } .verdict.maybe { border-color:var(--gold); } .verdict.maybe b { color:var(--gold); } .verdict.bad { border-color:var(--bad); } .verdict.bad b { color:var(--bad); }
+  .facts { display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:.6rem; margin-top:.8rem; } .facts div { font-weight:600; } .facts span { display:block; color:var(--dim); font-size:.8rem; font-weight:400; }
+  label.pickrow { display:flex; align-items:center; gap:.7rem; min-height:44px; }
+  input[type=checkbox]:not(.tog), input[type=radio] { width:20px; height:20px; accent-color:var(--gold); }
+  @media (min-width:900px) { .navbar { top:0; bottom:auto; left:auto; right:1rem; border:0; background:none; height:60px; } .navb { flex-direction:row; padding:0 .9rem; font-size:.92rem; min-height:60px; gap:.45rem; } .navb .n { position:static; } .bar { padding-right:30rem !important; min-height:60px; } main { padding-bottom:3rem !important; } }
+  @media (prefers-reduced-motion:reduce) { * { transition:none !important; } .spin { animation-duration:3s; } }
   .avatar { width:32px; height:32px; border-radius:50%; background:#2b211e; }
   .drawer-bg { position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:8; }
   .drawer { position:fixed; top:0; left:0; bottom:0; width:260px; background:var(--panel); z-index:9; padding:1rem 0; overflow:auto; }
@@ -40,7 +65,7 @@
   .tools { display:flex; gap:.6rem; flex-wrap:wrap; margin-bottom:1rem; align-items:center; }
   .tools input[type=search], .tools select, input.txt { background:var(--panel); border:1px solid var(--line); color:var(--text); border-radius:10px; padding:.6rem .8rem; font:inherit; }
   .tools input[type=search] { flex:1; min-width:140px; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(104px,1fr)); gap:14px 10px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(108px,1fr)); gap:18px 12px; }
   .tile { cursor:pointer; position:relative; }
   .poster { position:relative; aspect-ratio:2/3; border-radius:8px; overflow:hidden; background:#241b18; }
   .poster img { width:100%; height:100%; object-fit:cover; display:block; }
@@ -53,7 +78,7 @@
   .tile .y { font-size:.78rem; color:var(--dim); }
   .tile.dim .poster { opacity:.5; }
   .hnote { position:absolute; left:6px; bottom:6px; background:rgba(0,0,0,.75); color:#fff; font-size:.7rem; padding:.1rem .45rem; border-radius:999px; }
-  .selbar { position:fixed; left:0; right:0; bottom:0; z-index:6; display:flex; gap:.6rem; align-items:center; padding:.8rem 1rem; background:var(--panel); border-top:1px solid var(--line); }
+  .selbar { position:fixed; left:0; right:0; bottom:0; z-index:7; flex-wrap:wrap; min-height:62px; display:flex; gap:.6rem; align-items:center; padding:.8rem 1rem; background:var(--panel); border-top:1px solid var(--line); }
   .selbar .c { flex:1; }
   .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:1rem; margin-bottom:1rem; }
   .row { display:flex; align-items:center; gap:.7rem; padding:.7rem .2rem; border-bottom:1px solid var(--line); }
@@ -71,6 +96,7 @@
   .modal { background:var(--panel); width:100%; max-width:560px; max-height:92vh; overflow:auto; border-radius:18px 18px 0 0; padding:1.2rem; }
   @media (min-width:700px) { .modal-bg { align-items:center; } .modal { border-radius:18px; } }
   .modal-x { position:fixed; top:14px; right:14px; z-index:21; width:44px; height:44px; border-radius:50%; border:0; background:rgba(40,32,30,.92); color:#fff; font-size:20px; line-height:1; cursor:pointer; box-shadow:0 2px 10px rgba(0,0,0,.5); }
+  .mgbadge { position:absolute; right:6px; bottom:6px; background:#2f6f9f; color:#fff; font-size:.62rem; font-weight:700; padding:.08rem .4rem; border-radius:.3rem; }
   .ytbadge { position:absolute; right:6px; bottom:6px; background:#e62117; color:#fff; font-size:.62rem; font-weight:700; padding:.08rem .4rem; border-radius:.3rem; }
   .wbadge { position:absolute; left:6px; top:6px; background:rgba(111,207,151,.92); color:#07210f; font-size:.72rem; font-weight:700; padding:.1rem .45rem; border-radius:999px; }
   .credit { color:var(--dim); font-size:.75rem; line-height:1.4; text-align:center; margin:2rem 0 5rem; }
@@ -97,7 +123,7 @@
   .modal h3 { margin:.1rem 0 .6rem; }
   .modal .btns { display:flex; gap:.6rem; justify-content:flex-end; margin-top:1rem; flex-wrap:wrap; }
   .cand { display:flex; gap:.8rem; padding:.6rem; border:1px solid var(--line); border-radius:10px; margin-bottom:.6rem; cursor:pointer; }
-  .cand:hover, .cand.on { border-color:var(--gold); }
+  .cand:hover, .cand.on { border-color:var(--gold); color:var(--text); }
   .cand img, .cand .np { width:56px; height:84px; object-fit:cover; border-radius:6px; background:#241b18; flex:none; }
   .tabs { display:flex; gap:.4rem; margin-bottom:.8rem; }
   .tabs .btn.on { background:var(--gold); color:#1a1109; }
@@ -107,7 +133,7 @@
   .tog::after { content:""; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; transition:left .15s; }
   .tog:checked { background:var(--gold); } .tog:checked::after { left:23px; background:#1a1109; }
   .changed { border-left:3px solid var(--gold); padding-left:.6rem; }
-  .syncbar { position:sticky; bottom:0; display:flex; gap:.8rem; align-items:center; padding:.8rem 0; background:linear-gradient(transparent, var(--bg) 30%); }
+  .syncbar { position:sticky; bottom:60px; display:flex; gap:.8rem; align-items:center; padding:.8rem 0; background:linear-gradient(transparent, var(--bg) 30%); }
 </style>
 </head>
 <body>
@@ -134,12 +160,61 @@ const S = {
   user: null, ready: false,
   space: null, joined: [], members: [], allDevs: {}, notesBy: {}, popups: [], chunks: {}, overrides: {}, settings: null, status: null, devices: [], watchGroups: {},
   view: "library", seriesId: null, selecting: false, sel: new Set(),
-  q: "", sort: "new", filter: "all", group: true, drawer: false, pending: {}, modal: null, toast: null,
+  q: "", sort: "new", filter: "all", group: true, drawer: false, pending: {}, modal: null, toast: null, folds: {},
   linkParam: new URLSearchParams(location.search).get("link"),
   prefs: (() => { try { return JSON.parse(localStorage.getItem("pr_prefs") || "{}"); } catch (e) { return {}; } })(),
   tv: (() => { try { return localStorage.getItem("pr_tv"); } catch (e) { return null; } })(), installEvt: null,
 };
 let auth, db, unsubs = [], toastTimer;
+
+// ---------- icons ----------
+const ICONS = {
+  film: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 4v16M16 4v16M3 9h5M3 15h5M16 9h5M16 15h5"/>',
+  alert: '<path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17h.01"/>', tv: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/>',
+  more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.4"/>', plus: '<path d="M12 5v14M5 12h14"/>', go: '<path d="m9 6 6 6-6 6"/>', back: '<path d="m15 6-6 6 6 6"/>',
+  sliders: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>', check: '<path d="m5 12 5 5L20 7"/>',
+  hide: '<path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c6 0 9.5 6 9.5 6a17 17 0 0 1-2.9 3.5M6.5 7.6A16.600 16.600 0 0 0 2.500 12S6 18 12 18a9 9 0 0 0 4-.9"/>', show: '<path d="M2.500 12S6 6 12 6s9.500 6 9.500 6-3.500 6-9.500 6-9.500-6-9.500-6Z"/><circle cx="12" cy="12" r="2.600"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16v4Z"/>', search: '<circle cx="11" cy="11" r="6"/><path d="m20 20-4.500-4.500"/>', undo: '<path d="M9 7 4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2ZM10 21h4"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M5.600 18.400l2.100-2.100M16.300 7.700l2.100-2.100"/>',
+  sync: '<path d="M20 11a8 8 0 0 0-14-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4l2-2M20 20v-5h-5"/>', out: '<path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/>', phone: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>',
+  play: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3V9Z"/>', magnet: '<path d="M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4H6ZM6 8h4M14 8h4"/>', select: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 3 3 5-6"/>',
+};
+const ico = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
+const act = (icon, label, a, attrs = "", cls = "") => `<button class="act ${cls}" data-act="${a}" ${attrs}>${ico(icon)}<span>${label}</span></button>`;
+// Sections that open on a tap; which ones are open is remembered while the page redraws itself.
+const fold = (id, title, hint, body, open = false) => { const on = S.folds[id] ?? open; return `<div class="fold ${on ? "open" : ""}"><button data-act="fold" data-id="${id}" data-on="${on ? 1 : ""}" aria-expanded="${on}">${ico("go")}${title}<span class="dim">${hint || ""}</span></button>${on ? `<div class="in">${body}</div>` : ""}</div>`; };
+
+// ---------- magnet links: the calculations ----------
+// <pure>
+function magnetHash(text) {
+  const m = String(text || "").trim().match(/^magnet:\?(?:.*&)?xt(?:\.\d+)?=urn:btih:([0-9a-f]{40}|[a-z2-7]{32})(?:&|$)/i);
+  return m ? m[1].toLowerCase() : null;
+}
+function fmtSize(b) { return b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : Math.max(1, Math.round((b || 0) / 1e6)) + " MB"; }
+// How the film will play: the measured speed against the speed the film needs (its size over its running time).
+function verdict(speed, size, ms, playable = true) {
+  if (!playable) return { level: "bad", title: "It can't be played here", text: "It can't show this kind of video. Try another link." };
+  if (!speed) return { level: "bad", title: "Won't stream", text: "Nothing arrived during the test." };
+  if (!ms || !size) return { level: "unknown", title: "Can't tell yet", text: "The film's length isn't known. Pick the right film below and it is worked out." };
+  const x = speed / (size / (ms / 1000));
+  if (x >= 2) return { level: "good", title: "Plays well", text: `It arrives ${x >= 10 ? "over 10" : x.toFixed(1)} times as fast as it plays.` };
+  if (x >= 1) return { level: "maybe", title: "May pause", text: "It arrives only just fast enough." };
+  return { level: "bad", title: "Won't stream", text: "It arrives slower than it plays, so it would keep stopping." };
+}
+function quality(v, name) {
+  const w = v?.width || 0, h = v?.height || 0;
+  if (w || h) return w >= 3200 || h >= 1800 ? "4K" : w >= 1700 || h >= 1000 ? "1080p" : w >= 1100 || h >= 700 ? "720p" : "SD";
+  const m = String(name || "").match(/\b(2160p|4k|1080p|720p|480p)\b/i); return m ? (/2160|4k/i.test(m[1]) ? "4K" : m[1].toLowerCase()) : "";
+}
+// "Big.Buck.Bunny.2008.1080p.BluRay.mkv" -> the film's name, and its year when it is there.
+function releaseTitle(name) {
+  let t = String(name || "").replace(/\.[a-z0-9]{2,4}$/i, "").replace(/[._]+/g, " ").replace(/[\[({]+/g, " ").replace(/[\])}]+/g, " ").trim(), year = null;
+  const years = [...t.matchAll(/\b(19|20)\d{2}\b/g)].filter(m => m.index > 0);
+  if (years.length) { const y = years[years.length - 1]; year = +y[0]; t = t.slice(0, y.index); }
+  t = t.replace(/\b(2160p|1080p|720p|480p|4k|uhd|hdr\d*|blu ?ray|brrip|bdrip|web ?dl|webrip|hdrip|dvdrip|x26[45]|h ?26[45]|hevc|av1|aac|ddp?\d?|10bit)\b.*$/i, "");
+  return { title: t.replace(/\s{2,}/g, " ").replace(/[\s-]+$/, "").trim(), year };
+}
+// </pure>
 
 // ---------- data helpers ----------
 const savePrefs = () => { try { localStorage.setItem("pr_prefs", JSON.stringify({ sort: S.sort, filter: S.filter, group: S.group })); } catch (e) {} };
@@ -160,12 +235,17 @@ const curTv = () => S.devices.some(d => d.id === S.tv) ? S.tv : (S.devices[0]?.i
 function allItems() {
   const m = new Map();
   const tv = curTv();
-  const yts = S.overrides.youtube || {};
-  for (const [cid, c] of Object.entries(S.chunks)) { if (tv && !cid.startsWith(tv + "_")) continue; for (const it of (c.items || [])) { if (it.youtube && !yts[String(it.id).slice(3)]) continue; m.set(it.id, it); } }
+  const yts = S.overrides.youtube || {}, mgs = S.overrides.magnets || {};
+  for (const [cid, c] of Object.entries(S.chunks)) { if (tv && !cid.startsWith(tv + "_")) continue; for (const it of (c.items || [])) { if (it.youtube && !yts[String(it.id).slice(3)]) continue; if (it.magnet && !mgs[String(it.id).slice(3)]) continue; m.set(it.id, it); } }
   for (const [vid, e] of Object.entries(yts)) {
     const id = "yt:" + vid;
     if (m.has(id) || (tv && e.tvs && e.tvs.length && !e.tvs.includes(tv))) continue;
     m.set(id, { id, kind: "film", title: e.title, searchTitle: e.title, youtube: true, added: new Date(e.at || 0).toISOString(), fileName: "YouTube video " + vid, matched: !!(S.overrides.tmdb || {})[id] });
+  }
+  for (const [key, e] of Object.entries(mgs)) {
+    const id = "mg:" + key;
+    if (m.has(id) || (tv && !(e.tvs || []).includes(tv))) continue;
+    m.set(id, { id, kind: "film", title: e.title, searchTitle: e.title, magnet: true, added: new Date(e.at || 0).toISOString(), fileName: e.file || "", durationMs: e.ms || null, sizeMb: e.size ? Math.round(e.size / 1048576) : null, matched: !!(S.overrides.tmdb || {})[id] });
   }
   return [...m.values()];
 }
@@ -423,6 +503,67 @@ async function ytSearch(m, q, year) {
   m.sloading = false; if (S.modal === m) render();
 }
 
+// ---------- magnet films ----------
+// The TV itself tries the link: it is the one that has to play it. The window asks, and shows what the TV reports.
+const MAGNET_MIN = { home: "0.57", mobile: "0.17" };
+const canMagnet = d => MAGNET_MIN[d.kind] ? verGte(d.appVersion || "0", MAGNET_MIN[d.kind]) : false;
+const mgPhone = m => magnetTvs().find(d => d.space + "|" + d.id === m.tv)?.kind === "mobile";
+const magnetTvs = () => allDevices().filter(canMagnet);
+const mgDoc = (k, name) => { const [sp, id] = k.split("|"); return doc(db, "users", sp, "data", name + "_" + id); };
+let mgTimer = 0, mgUnsub = null;
+function mgOpen(m) {
+  // Tells the TV to look every few seconds while this window is open.
+  clearInterval(mgTimer); mgUnsub?.(); mgUnsub = null; if (!m.tv) return;
+  const ping = () => merge(mgDoc(m.tv, "settings"), { magnetOpenAt: Date.now() }).catch(() => {});
+  ping(); mgTimer = setInterval(ping, 120000);
+  mgUnsub = onSnapshot(mgDoc(m.tv, "settingsStatus"), d => {
+    const c = d.data()?.magnetCheck; if (S.modal !== m || !c || !m.checkId || c.id !== m.checkId) return;
+    const first = !(m.res?.files) && c.files; m.res = c; m.heard = Date.now(); if (m.index == null && c.index != null) m.index = c.index;
+    if (first) { const t = releaseTitle(mgFile(m)?.n || c.name || ""); m.q = t.title; m.year = t.year; if (m.q) ytSearch(m, m.q, m.year).then(() => mgRuntime(m)); }
+    render();
+  }, () => {});
+}
+function mgClose(m) {
+  clearInterval(mgTimer); mgUnsub?.(); mgUnsub = null;
+  if (m.tv) merge(mgDoc(m.tv, "settings"), { magnetOpenAt: 0, ...(m.checkId ? { magnetCheck: { id: "stop-" + m.checkId, link: "", at: Date.now() } } : {}) }).catch(() => {});
+}
+const mgFile = m => (m.res?.files || []).find(f => f.i === m.index);
+// The film's length from TMDB, for when the video itself doesn't tell.
+async function mgRuntime(m) {
+  const c = (m.results || [])[m.chosen]; m.runtime = null; if (!c) return render();
+  try { const r = await tmdb("/movie/" + c.id); if ((m.results || [])[m.chosen] === c) m.runtime = r.runtime ? r.runtime * 60000 : null; } catch (e) {}
+  if (S.modal === m) render();
+}
+const MG_WHY = { link: "That isn't a complete magnet link.", busy: "A film is playing or downloading there. Stop it, then check again.", nobody: "Nobody is sharing this right now. Try another link.", novideo: "There is no video in this link.", engine: "The magnet player couldn't start there. Try again." };
+function magnetModal(m) {
+  const tvs = magnetTvs(), res = m.res, st = m.checkId ? (res?.state || "asking") : null, failed = st === "failed" || st === "silent";
+  const running = st && !failed && st !== "done", phone = mgPhone(m), dev = phone ? "phone" : "TV";
+  if (!tvs.length) return `<h3>Add a magnet link</h3><p>No linked TV or phone can play magnet films yet.</p><p class="dim">It needs the SS Talkies Home app ${MAGNET_MIN.home} or newer on a TV, or version ${MAGNET_MIN.mobile} on a phone. Update it in the app's Settings.</p>`;
+  let h = `<h3>Add a magnet link</h3><label class="dim" for="mgl">Magnet link</label><textarea class="txt" id="mgl" rows="2" style="width:100%;margin:.3rem 0 .6rem;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:.6rem .8rem;font:inherit" placeholder="magnet:?xt=…" ${running || m.busy ? "disabled" : ""}>${esc(m.link || "")}</textarea>`;
+  if (tvs.length > 1) h += `<label class="row" style="padding-top:0"><span class="grow">Try it on</span><select class="set" id="mgtv" ${running ? "disabled" : ""}>${tvs.map(d => `<option value="${esc(d.space + "|" + d.id)}" ${m.tv === d.space + "|" + d.id ? "selected" : ""}>${esc(d.name || "TV")}${isOnline(d) ? "" : " (off)"}</option>`).join("")}</select></label>`;
+  if (m.error) h += `<p class="chip bad" role="alert">${esc(m.error)}</p>`;
+  if (failed) h += `<div class="verdict bad" role="alert"><b>${st === "silent" ? `The ${dev} didn't answer` : "Can't use this link"}</b>${st === "silent" ? `Open SS Talkies on the ${dev}, on its film list, and check again.` : esc(MG_WHY[res.why] || "Something went wrong. Try again.")}</div>`;
+  if (running) {
+    const at = { asking: 0, starting: 0, finding: 1, reading: 2, testing: 3 }[st] ?? 0;
+    h += `<ul class="steps" aria-live="polite">${[`Asking the ${dev}`, "Finding people who share it", `Checking the ${dev} can play it`, `Testing the speed${st === "testing" && res.secondsLeft ? ` · ${res.secondsLeft} s left` : ""}`].map((t, i) => `<li class="${i < at ? "ok" : i === at ? "now" : ""}">${i < at ? ico("check") : i === at ? `<span class="spin"></span>` : `<span style="width:22px"></span>`}${t}</li>`).join("")}</ul>`;
+  }
+  if (st === "asking" && phone) h += `<p class="dim">Open SS Talkies on the phone, on its film list. If it is this phone, wait there about 10 seconds, then come back here.</p>`;
+  const f = mgFile(m);
+  if (f && !failed) {
+    const own = m.index === res.index, ms = (own && res.ms) || m.runtime, v = st === "done" ? verdict(res.speed, f.s, ms, own ? res.videoOk !== false : true) : null;
+    if (v) h += `<div class="verdict ${v.level}" role="status"><b>${v.title}</b>${esc(v.text)}${own && res.audioOk === false ? " The sound may not play there." : ""}</div>`;
+    const fact = (a, b) => b ? `<div>${esc(b)}<span>${a}</span></div>` : "";
+    h += `<div class="facts">${fact("Quality", quality(own ? res : {}, f.n))}${fact("Size", fmtSize(f.s))}${fact("Speed", res.speed ? (res.speed / 1e6).toFixed(1) + " MB/s" : "")}${fact("Sharing", res.seeders != null ? String(res.seeders) : "")}${fact("Length", fmtDur(ms))}${fact("Sound", own ? (res.audio || []).join(", ") : "")}</div>`;
+    if (res.files.length > 1) h += `<label class="row"><span>File</span><select class="set grow" id="mgf" style="max-width:none">${res.files.map(x => `<option value="${x.i}" ${x.i === m.index ? "selected" : ""}>${esc(x.n)} (${fmtSize(x.s)})</option>`).join("")}</select></label>`;
+    h += `<h4 style="margin:1.2rem 0 .5rem">Which film is it?</h4><div class="tools" style="flex-wrap:nowrap"><input class="txt" id="ytq" aria-label="Film name" style="flex:1;min-width:0" autocomplete="off" value="${esc(m.q || "")}"><button class="btn" data-act="yt-search">Search</button></div>`;
+    const list = m.results || [], show = m.all ? list : list.slice(0, 2);
+    h += m.sloading ? `<p class="dim">Searching…</p>` : show.map((c, i) => candHtml(c, `data-act="mg-pick" data-i="${i}" role="button" tabindex="0"`, m.chosen === i)).join("") + (list.length > 2 && !m.all ? `<button class="btn ghost" data-act="mg-all">Show ${list.length - 2} more</button>` : m.results && !list.length ? `<p class="dim">Not found. It is added with the name above.</p>` : "");
+    if (tvs.length > 1) h += `<h4 style="margin:1.2rem 0 .2rem">Show it on</h4>${tvs.map(d => `<label class="pickrow"><input type="checkbox" data-act="yt-tv" data-k="${esc(d.space + "|" + d.id)}" ${m.tvs.has(d.space + "|" + d.id) ? "checked" : ""}> ${esc(d.name || "TV")}</label>`).join("")}`;
+  }
+  const canAdd = st === "done" && f && m.tvs.size && !m.busy;
+  return h + `<div class="btns">${running ? `<button class="btn ghost" data-act="mg-stop">Stop</button>` : st === "done" ? `<button class="btn ghost" data-act="mg-again">Try another link</button><button class="btn gold" data-act="mg-go" ${canAdd ? "" : "disabled"}>${m.busy ? "Adding…" : "Add film"}</button>` : `<button class="btn gold" data-act="mg-check">${failed ? "Check again" : "Check"}</button>`}</div>`;
+}
+
 // ---------- link a TV ----------
 // Codes are shown as ABCD-EFGH; typing is forgiving: any case, any dashes or spaces.
 const fmtCode = v => { const c = String(v || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 8); return c.length > 4 ? c.slice(0, 4) + "-" + c.slice(4) : c; };
@@ -487,52 +628,53 @@ async function linkTv(raw, name) {
 }
 
 // ---------- views ----------
+const TITLES = { library: "Library", series: "Library", hidden: "Hidden", deleted: "Deleted", notifications: "Notifications", attention: "To fix", settings: "TV settings", tvs: "TVs" };
 function topbar() {
-  return `<div class="bar"><button class="icon" data-act="drawer" aria-label="Menu">☰</button><h1>Projector Room</h1>
-    <button class="avatar-btn" data-act="nav" data-v="tvs" aria-label="Linked TVs">${S.user.photoURL ? `<img class="avatar" src="${esc(S.user.photoURL)}" alt="">` : `<span class="avatar">${esc((S.user.displayName || S.user.email || "?")[0].toUpperCase())}</span>`}</button></div>`;
+  const sub = ["hidden", "deleted", "notifications", "settings"].includes(S.view);
+  return `<div class="bar">${sub ? `<button class="icon" data-act="nav" data-v="${S.view === "settings" ? "tvs" : "library"}" aria-label="Back">${ico("back")}</button>` : ""}<h1>${S.view === "library" || S.view === "series" ? "Projector Room" : TITLES[S.view]}</h1>${tvPicker()}</div>`;
 }
 // When this TV last reported its library. The lists on these pages come from that report,
 // so a film removed from Drive stays listed until the TV is on and reports again.
 function libStamp() {
   if (!["library", "hidden", "attention"].includes(S.view)) return "";
-  const tv = curTv(); if (!tv) return "";
-  let at = 0;
-  for (const [cid, c] of Object.entries(S.chunks)) if (cid.startsWith(tv + "_") && c.updatedAt?.toMillis) at = Math.max(at, c.updatedAt.toMillis());
-  if (!at) return "";
-  const d = S.devices.find(x => x.id === tv), off = d && !isOnline(d);
-  return `<p class="dim" style="font-size:.8rem;margin:0 0 .8rem">Library reported ${ago(new Date(at))}.${off ? " This TV is offline, so changes in Google Drive show up after you turn it on and open the app." : ""}</p>`;
+  const d = S.devices.find(x => x.id === curTv());
+  if (!d || isOnline(d)) return "";
+  return `<p class="dim" style="font-size:.88rem;margin:0 0 .8rem">${esc(d.name || "This TV")} is off. New films show up here after it is switched on.</p>`;
 }
 function tvPicker() {
   const all = allDevices();
   if (all.length < 2 || !["library", "hidden", "attention", "settings"].includes(S.view)) return "";
   const cur = curTv(), sp = S.space || S.user.uid;
-  return `<div class="tvpick">${all.map(d => `<button class="btn ${d.id === cur && d.space === sp ? "gold" : "ghost"}" data-act="pick-tv" data-id="${esc(d.id)}" data-sp="${esc(d.space)}"><span class="dot ${isOnline(d) ? "on" : "off"}">●</span> ${esc(d.name || "TV")}${d.space !== S.user.uid ? ` <span class="dim">· ${esc(spaceName(d.space))}</span>` : ""}</button>`).join("")}</div>`;
+  return `<select class="tvsel" id="tvsel" aria-label="Which TV">${all.map(d => `<option value="${esc(d.space + "|" + d.id)}" ${d.id === cur && d.space === sp ? "selected" : ""}>${esc(d.name || "TV")}${d.space !== S.user.uid ? ` (${esc(spaceName(d.space))})` : ""}</option>`).join("")}</select>`;
 }
 const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const installable = () => !standalone() && (S.installEvt || isIos());
+// The four places, always in reach; what is needed less often waits under "More".
+function navbar() {
+  if (S.selecting) return "";
+  const n = attention().length + stale().length;
+  const b = (v, icon, label, count) => { const on = v === "more" ? S.drawer : S.view === v || (v === "library" && S.view === "series") || (v === "tvs" && S.view === "settings"); return `<button class="navb ${on ? "on" : ""}" ${on ? 'aria-current="page"' : ""} data-act="${v === "more" ? "drawer" : "nav"}" data-v="${v}">${ico(icon)}<span>${label}</span>${count ? `<span class="n">${count}</span>` : ""}</button>`; };
+  return `<nav class="navbar" aria-label="Main">${b("library", "film", "Library")}${b("attention", "alert", "To fix", n)}${b("tvs", "tv", "TVs")}${b("more", "more", "More", allNotes().length)}</nav>`;
+}
 function drawer() {
   if (!S.drawer) return "";
-  const hs = hiddenSet(), nAtt = attention().length + stale().length, nHid = hs.size;
-  const nav = (v, ico, label, n) => `<button class="nav ${S.view === v || (v === "library" && S.view === "series") ? "on" : ""}" data-act="nav" data-v="${v}">${ico} ${label}${n ? `<span class="n">${n}</span>` : ""}</button>`;
-  return `<div class="drawer-bg" data-act="drawer"></div><div class="drawer">
-    <div class="who"><b>${esc(S.user.displayName || "")}</b><br><span class="dim">${esc(S.user.email)}</span></div>
-    ${nav("library", "🎬", "Library")}${nav("hidden", "🙈", "Hidden", nHid)}${nav("deleted", "🗑️", "Deleted", Object.keys(S.overrides.deleted || {}).length)}${nav("attention", "⚠️", "Needs attention", nAtt)}
-    ${nav("notifications", "🔔", "Notifications", allNotes().length)}
-    ${nav("settings", "⚙️", "TV settings")}${nav("tvs", "📺", "Linked TVs")}
-    ${installable() ? `<button class="nav" data-act="install">📲 Install app</button>` : ""}
-    <button class="nav" data-act="signout">↩ Sign out</button></div>`;
+  const row = (icon, label, v, n) => `<button class="act" data-act="nav" data-v="${v}">${ico(icon)}<span>${label}</span>${n ? `<span class="n">${n}</span>` : ""}</button>`;
+  return `<div class="modal-bg" data-act="drawer-bg"><div class="modal" role="dialog" aria-label="More">
+    ${row("bell", "Notifications", "notifications", allNotes().length)}${row("hide", "Hidden films", "hidden", hiddenSet().size)}${DELETE_ENABLED ? row("trash", "Deleted", "deleted", Object.keys(S.overrides.deleted || {}).length) : ""}${row("gear", "TV settings", "settings")}
+    ${installable() ? act("phone", "Install this app", "install") : ""}${act("out", "Sign out", "signout")}
+    <p class="dim" style="font-size:.85rem;margin:1rem 0 0">${esc(S.user.email)}</p>${CREDIT.replace('class="credit"', 'class="credit" style="margin:.6rem 0 0;text-align:left"')}</div><button class="modal-x" data-act="drawer" aria-label="Close">&#10005;</button></div>`;
 }
 function tile(it, opts = {}) {
   const d = disp(it), sel = S.sel.has(it.id);
   return `<div class="tile ${sel ? "sel" : ""} ${opts.dim ? "dim" : ""}" data-act="tile" data-id="${esc(it.id)}">
-    <div class="poster">${d.poster ? `<img loading="lazy" src="${esc(d.poster)}" alt="">` : `<div class="noposter">🎬</div>`}
+    <div class="poster">${d.poster ? `<img loading="lazy" src="${esc(d.poster)}" alt="">` : `<div class="noposter dim">${ico("film")}</div>`}
     ${it.kind === "series" ? `<span class="badge">${visibleEps(it).length} ep</span>` : ""}${isW(it.id) ? `<span class="wbadge">✓ Watched</span>` : tvDone(it) ? `<span class="wbadge">✓ Finished</span>` : ""}
-    ${it.youtube ? `<span class="ytbadge">▶ YouTube</span>` : ""}
+    ${it.youtube ? `<span class="ytbadge">YouTube</span>` : it.magnet ? `<span class="mgbadge">Magnet</span>` : ""}
     ${it.kind !== "series" && prog(it) > 0.02 && prog(it) < 0.9 ? `<div class="pbar"><i style="width:${Math.round(prog(it) * 100)}%"></i></div>` : ""}
     ${opts.note ? `<span class="hnote">${esc(opts.note)}</span>` : ""}
     ${S.selecting ? `<span class="check">${sel ? "✓" : ""}</span>` : ""}</div>
-    <div class="t">${esc(d.title)}</div><div class="y">${esc(d.year || "")}${it.kind === "series" ? " · series" : ""}</div></div>`;
+    <div class="t">${esc(d.title)}</div><div class="y">${esc(d.year || "")}</div></div>`;
 }
 function libraryItems() {
   const hs = hiddenSet(), q = S.q.trim().toLowerCase();
@@ -553,38 +695,36 @@ function libraryItems() {
 }
 function gridHtml() {
   const items = libraryItems();
-  if (!allItems().length) return `<div class="card"><b>Nothing here yet.</b><p class="dim">Your TV uploads its film list a few seconds after it opens. If this TV isn't linked yet, open <b>Linked TVs</b> in the menu.</p></div>`;
+  if (!allItems().length) return S.devices.length ? `<div class="empty"><b>Nothing here yet</b><p>The films appear a few seconds after the TV app opens.</p></div>` : `<div class="empty"><b>No TV linked yet</b><p>Link your TV to see its films here.</p><button class="btn gold" data-act="link-open">Link a TV</button></div>`;
   if (!items.length) return `<p class="dim">${S.filter === "all" ? "No films match." : "Nothing matches this filter."}</p>`;
   const grid = list => `<div class="grid">${list.map(i => tile(i)).join("")}</div>`;
   if (!S.group) return grid(items);
   const films = items.filter(i => i.kind !== "series"), series = items.filter(i => i.kind === "series");
   const section = (title, list) => list.length ? `<h3 class="sect">${title} <span class="dim">${list.length}</span></h3>${grid(list)}` : "";
-  return section("🎬 Films", films) + section("📺 Series", series);
+  return section("Films", films) + section("Series", series);
 }
+const FILTERS = [["all", "All"], ["unwatched", "Unwatched"], ["watched", "Watched"]];
+const SORTS = [["new", "Recently added"], ["old", "Oldest first"], ["opened", "Recently opened"], ["az", "A to Z"], ["za", "Z to A"]];
 function libraryView() {
-  return `<div class="tools"><input type="search" id="q" placeholder="Search" value="${esc(S.q)}">
-    <select id="sort">${[["new", "Recently added"], ["old", "Oldest first"], ["opened", "Recently opened"], ["az", "A to Z"], ["za", "Z to A"]].map(([v, l]) => `<option value="${v}" ${S.sort === v ? "selected" : ""}>${l}</option>`).join("")}</select>
-    <select id="filter">${[["all", "All"], ["unwatched", "Unwatched"], ["watched", "Watched"]].map(([v, l]) => `<option value="${v}" ${S.filter === v ? "selected" : ""}>${l}</option>`).join("")}</select>
-    <button class="btn ${S.selecting ? "gold" : ""}" data-act="select">${S.selecting ? "Done" : "Select"}</button>
-    <label class="grp"><input type="checkbox" id="grp" ${S.group ? "checked" : ""}> Films and series in separate sections</label>
-    <button class="btn" data-act="yt-add">＋ YouTube film</button>
-    <button class="btn ghost" data-act="refresh-tv" title="Ask the TV to rescan Google Drive now">↻ Refresh TV</button></div>
+  return `<div class="tools" style="flex-wrap:nowrap"><input type="search" id="q" placeholder="Search" aria-label="Search the library" value="${esc(S.q)}" style="min-width:0;min-height:44px">
+    <button class="icon" data-act="view-opts" aria-label="Sort and filter" ${S.filter !== "all" ? 'style="color:var(--gold)"' : ""}>${ico("sliders")}</button>
+    <button class="btn gold" data-act="add">${ico("plus")}Add</button></div>
+    ${S.filter !== "all" ? `<p style="margin:0 0 .8rem"><button class="btn ghost" data-act="clear-filter">${esc(FILTERS.find(f => f[0] === S.filter)?.[1] || "")} only &nbsp;✕</button></p>` : ""}
     <div id="gridbox">${gridHtml()}</div>`;
 }
 function seriesView() {
   const it = allItems().find(i => i.id === S.seriesId); if (!it) { S.view = "library"; return libraryView(); }
   const d = disp(it), hs = hiddenSet(), eps = it.episodes || [];
-  return `<button class="btn ghost" data-act="back">← Library</button>
-    <div class="head" style="margin-top:1rem"><div class="poster">${d.poster ? `<img src="${esc(d.poster)}" alt="">` : `<div class="noposter">🎬</div>`}</div>
-    <div><h2>${esc(d.title)}</h2><div>${eps.length - eps.filter(e => hs.has(e.id)).length} of ${eps.length} episodes shown on the TV · ${eps.filter(e => isW(e.id) || epDone(e)).length} watched or finished</div>
-    <div>${d.matched ? `<span class="chip ok">Matched</span>` : `<span class="chip bad">No match</span>`}${d.renamed ? `<span class="chip">Renamed</span>` : ""}${d.chosen ? `<span class="chip warn">Match chosen by you</span>` : ""}</div>
-    <div class="actions"><button class="btn" data-act="hide-series">Hide series</button><button class="btn" data-act="watch-series">${isW(it.id) ? "Mark series unwatched" : "Mark series watched"}</button>${DELETE_ENABLED ? `<button class="btn red" data-act="delete-series">Delete series</button>` : ""}<button class="btn" data-act="rename" data-id="${esc(it.id)}">Rename</button>
-    <button class="btn" data-act="refetch" data-id="${esc(it.id)}">Refetch details</button>
-    <button class="btn ${S.selecting ? "gold" : ""}" data-act="select">${S.selecting ? "Done" : "Select episodes"}</button></div></div></div>
-    <div class="card">${eps.length ? eps.map(e => `<div class="row ${hs.has(e.id) ? "off" : ""}" ${S.selecting ? `data-act="epsel" data-id="${esc(e.id)}"` : ""}>
-      ${S.selecting ? `<input type="checkbox" ${S.sel.has(e.id) ? "checked" : ""} style="pointer-events:none">` : ""}
-      <div class="grow"><b>${esc(epLabel(e))}</b> ${fmtDur(e.durationMs) ? `· ${fmtDur(e.durationMs)}` : ""}${hs.has(e.id) ? ` <span class="chip warn">Hidden</span>` : ""}${isW(e.id) ? ` <span class="chip ok">Watched</span>` : epDone(e) ? ` <span class="chip ok">Finished on TV</span>` : prog(e) > 0.02 ? ` <span class="chip">${Math.round(prog(e) * 100)}% watched</span>` : ""}<div class="sub">${esc(e.name)}</div></div>
-      ${S.selecting ? "" : `<button class="btn ghost" data-act="${hs.has(e.id) ? "unhide-ep" : "hide-ep"}" data-id="${esc(e.id)}">${hs.has(e.id) ? "Unhide" : "Hide"}</button> <button class="btn ${isW(e.id) ? "gold" : "ghost"}" data-act="watch-one" data-id="${esc(e.id)}" title="${isW(e.id) ? "Mark as unwatched" : "Mark as watched"}">✓</button> ${DELETE_ENABLED ? `<button class="btn ghost" data-act="delete-ep" data-id="${esc(e.id)}">Delete</button>` : ""}`}
+  const shown = eps.filter(e => !hs.has(e.id)).length, done = eps.filter(e => isW(e.id) || epDone(e)).length;
+  return `<button class="btn ghost" data-act="back">${ico("back")}Library</button>
+    <div class="head" style="margin-top:1rem"><div class="poster">${d.poster ? `<img src="${esc(d.poster)}" alt="">` : `<div class="noposter dim">${ico("film")}</div>`}</div>
+    <div style="flex:1"><h2>${esc(d.title)}</h2><div class="dim">${eps.length} episode${eps.length === 1 ? "" : "s"}${done ? ` · ${done} watched` : ""}${shown < eps.length ? ` · ${eps.length - shown} hidden` : ""}</div>
+    ${d.matched ? "" : `<div><span class="chip bad">No match</span></div>`}
+    <div class="actions"><button class="btn" data-act="series-more">${ico("more")}Options</button>${eps.length ? `<button class="btn ghost" data-act="select">${S.selecting ? "Done" : "Select"}</button>` : ""}</div></div></div>
+    <div class="card" style="padding:.2rem 1rem">${eps.length ? eps.map(e => `<div class="row ${hs.has(e.id) ? "off" : ""}" role="button" tabindex="0" style="cursor:pointer;min-height:56px" data-act="${S.selecting ? "epsel" : "ep-more"}" data-id="${esc(e.id)}">
+      ${S.selecting ? `<input type="checkbox" ${S.sel.has(e.id) ? "checked" : ""} style="pointer-events:none" tabindex="-1">` : ""}
+      <div class="grow"><b>${esc(epLabel(e))}</b> <span class="dim">${fmtDur(e.durationMs)}</span>${hs.has(e.id) ? ` <span class="chip warn">Hidden</span>` : ""}${isW(e.id) || epDone(e) ? ` <span class="chip ok">Watched</span>` : prog(e) > 0.02 ? ` <span class="chip">${Math.round(prog(e) * 100)}%</span>` : ""}</div>
+      ${S.selecting ? "" : `<span class="dim">${ico("more")}</span>`}
     </div>`).join("") : `<p class="dim">No episode files were found in this series.</p>`}</div>`;
 }
 function deletedView() {
@@ -602,23 +742,23 @@ function deletedView() {
 function notificationsView() {
   const list = allNotes();
   const perm = "Notification" in window ? Notification.permission : "unsupported";
-  const ask = perm === "default" ? `<div class="btns" style="justify-content:flex-start;margin:0 0 1rem"><button class="btn" data-act="allow-alerts">🔔 Allow alerts on this phone</button></div>` : "";
+  const ask = perm === "default" ? `<div class="btns" style="justify-content:flex-start;margin:0 0 1rem"><button class="btn" data-act="allow-alerts">Allow alerts on this phone</button></div>` : "";
   const mutedNames = allDevices().filter(d => d.muted).map(d => d.name || "TV");
-  const hint = `${mutedNames.length ? `<p class="dim" style="font-size:.85rem">Muted: ${esc(mutedNames.join(", "))}. Unmute in Linked TVs.</p>` : ""}<p class="dim" style="font-size:.85rem">A pop-up appears here when someone finishes a film on one of your TVs.${perm === "granted" ? " Phone alerts also show while this page is open in the background." : ""} Nothing is sent when the page is closed.</p>`;
+  const hint = `${mutedNames.length ? `<p class="dim" style="font-size:.85rem">Muted: ${esc(mutedNames.join(", "))}. Turn them on again under TVs.</p>` : ""}<p class="dim" style="font-size:.85rem">A pop-up appears here when someone finishes a film on one of your TVs.${perm === "granted" ? " Phone alerts also show while this page is open in the background." : ""} Nothing is sent when the page is closed.</p>`;
   if (!list.length) return `<div class="card"><b>No notifications</b><p class="dim">When a film is watched to the end on one of your TVs, it shows up here.</p></div>${ask}${hint}`;
   return `${ask}<div class="btns" style="justify-content:space-between;margin:0 0 .6rem"><span class="dim">${list.length} notification${list.length === 1 ? "" : "s"}</span><button class="btn ghost" data-act="clear-all-notes">Clear all</button></div>
-    <div class="card">${list.map(n => `<div class="row"><div style="font-size:1.4rem">✅</div><div class="grow"><b>${esc(noteText(n))}</b>
+    <div class="card">${list.map(n => `<div class="row"><span class="on">${ico("check")}</span><div class="grow"><b>${esc(noteText(n))}</b>
       <div class="sub">${esc(noteTv(n))} · ${ago(n.at)}</div></div><button class="btn ghost" data-act="clear-note" data-id="${esc(n.id)}" data-sp="${esc(n.space)}">Clear</button></div>`).join("")}</div>${hint}`;
 }
 function popupsHtml() {
-  return S.popups.length ? `<div class="popups">${S.popups.map((n, i) => `<div class="popup"><div style="font-size:1.4rem">✅</div><div class="grow"><b>${esc(noteText(n))}</b><div class="sub dim">${esc(noteTv(n))}</div></div><button data-act="dismiss-popup" data-i="${i}" aria-label="Dismiss">✕</button></div>`).join("")}</div>` : "";
+  return S.popups.length ? `<div class="popups">${S.popups.map((n, i) => `<div class="popup"><span class="on">${ico("check")}</span><div class="grow"><b>${esc(noteText(n))}</b><div class="sub dim">${esc(noteTv(n))}</div></div><button data-act="dismiss-popup" data-i="${i}" aria-label="Dismiss">✕</button></div>`).join("")}</div>` : "";
 }
 function hiddenView() {
   const hs = hiddenSet(), items = allItems();
   const top = items.filter(i => hs.has(i.id));
   const groups = items.filter(i => i.kind === "series" && !hs.has(i.id)).map(s => ({ s, eps: (s.episodes || []).filter(e => hs.has(e.id)) })).filter(g => g.eps.length);
   if (!top.length && !groups.length) return `<div class="card"><b>Nothing is hidden.</b><p class="dim">Films, series and episodes you hide show up here, so you can bring them back.</p></div>`;
-  return `<div class="tools"><button class="btn ${S.selecting ? "gold" : ""}" data-act="select">${S.selecting ? "Done" : "Select"}</button></div>
+  return `<div class="tools"><button class="btn ghost" data-act="select">${S.selecting ? "Done" : "Select"}</button></div>
     ${top.length ? `<h3>Films and series</h3><div class="grid">${top.map(i => tile(i, { dim: true, note: allDevices().length > 1 ? (hiddenGlobal().has(i.id) ? "All TVs" : "This TV") : "" })).join("")}</div>` : ""}
     ${groups.map(g => `<h3>${esc(disp(g.s).title)} <span class="dim">· hidden episodes</span></h3><div class="card">${g.eps.map(e => `<div class="row" ${S.selecting ? `data-act="epsel" data-id="${esc(e.id)}"` : ""}>
       ${S.selecting ? `<input type="checkbox" ${S.sel.has(e.id) ? "checked" : ""} style="pointer-events:none">` : ""}
@@ -651,17 +791,16 @@ function stale() {
 function attentionView() {
   const list = attention(), old = stale();
   if (!list.length && !old.length) return `<div class="card"><b>All good ✓</b><p class="dim">Every film and series has a match and a poster, and nothing has been sitting for over ${STALE_DAYS} days.</p></div>`;
-  const fix = list.length ? `<p class="dim">Tap one to fix it.</p><div class="card">${list.map(({ it, why }) => `<div class="row" data-act="tile" data-id="${esc(it.id)}" style="cursor:pointer">
-    <div class="poster" style="width:46px;flex:none">${disp(it).poster ? `<img src="${esc(disp(it).poster)}" alt="">` : `<div class="noposter">🎬</div>`}</div>
+  const fix = list.length ? `<div class="card">${list.map(({ it, why }) => `<div class="row" data-act="tile" data-id="${esc(it.id)}" style="cursor:pointer">
+    <div class="poster" style="width:46px;flex:none">${disp(it).poster ? `<img src="${esc(disp(it).poster)}" alt="">` : `<div class="noposter dim">${ico("film")}</div>`}</div>
     <div class="grow"><b>${esc(disp(it).title)}</b><div>${why.map(w => `<span class="chip bad">${esc(w)}</span>`).join("")}</div><div class="sub">${esc(it.fileName || it.searchTitle || "")}</div></div></div>`).join("")}</div>` : "";
-  const oldHtml = old.length ? `<h3>Still want these? <span class="dim">${old.length}</span></h3>
-    <p class="dim">These have been in your Drive for more than ${STALE_DAYS} days. Keep the ones you still want. Delete the rest.</p>
-    <div class="card">${old.map(({ it, at }) => `<div class="row">
-      <div class="poster" style="width:46px;flex:none">${disp(it).poster ? `<img src="${esc(disp(it).poster)}" alt="">` : `<div class="noposter">🎬</div>`}</div>
+  const oldHtml = old.length ? fold("old", "Still want these?", String(old.length), `<p class="dim" style="margin-top:0">In your Drive for more than ${STALE_DAYS} days. Press Keep on the ones you still want.</p>
+    <div>${old.map(({ it, at }) => `<div class="row">
+      <div class="poster" style="width:46px;flex:none">${disp(it).poster ? `<img src="${esc(disp(it).poster)}" alt="">` : `<div class="noposter dim">${ico("film")}</div>`}</div>
       <div class="grow"><b>${esc(disp(it).title)}</b> <span class="dim">${esc(disp(it).year || "")}${it.kind === "series" ? " · series" : ""}</span>
         <div class="sub">Added ${Math.floor((Date.now() - at) / 86400000)} days ago${seen(it) ? " · watched" : ""}</div>
-        <div class="actions"><button class="btn gold" data-act="keep-item" data-id="${esc(it.id)}">Keep</button><button class="btn ${DELETE_ENABLED ? "red" : "ghost"}" data-act="${DELETE_ENABLED ? "delete-one" : "delete-soon"}" data-id="${esc(it.id)}">Delete${DELETE_ENABLED ? "" : " · coming soon"}</button></div></div></div>`).join("")}</div>
-    <div class="btns" style="justify-content:flex-start"><button class="btn ghost" data-act="keep-all">Keep all of these</button></div>` : "";
+        <div class="actions"><button class="btn gold" data-act="keep-item" data-id="${esc(it.id)}">Keep</button>${DELETE_ENABLED ? `<button class="btn red" data-act="delete-one" data-id="${esc(it.id)}">Delete</button>` : ""}</div></div></div>`).join("")}</div>
+    <div class="btns" style="justify-content:flex-start"><button class="btn ghost" data-act="keep-all">Keep all of these</button></div>`, !list.length) : "";
   return fix + oldHtml;
 }
 function curVal(k) {
@@ -671,59 +810,54 @@ function curVal(k) {
   return S.status?.current?.[k];
 }
 function settingsView() {
-  if (!S.status?.schema) return `<div class="card"><b>Waiting for this TV.</b><p class="dim">Link a TV first (menu → Linked TVs). Its settings appear here once it has checked in. The TV needs app version 0.29 or newer.</p></div>`;
+  if (!S.status?.schema) return `<div class="card"><b>Waiting for this TV.</b><p class="dim">Link a TV first (TVs → Link a TV). Its settings appear here once it has checked in. The TV needs app version 0.29 or newer.</p></div>`;
   const groups = {}; S.status.schema.forEach(s => (groups[s.group] ||= []).push(s));
   const pend = Object.keys(S.pending).length, unapplied = S.settings && (S.settings.version || 0) > (S.status.appliedVersion || 0);
   const seen = S.devices.map(d => d.lastSeen).filter(Boolean).sort((a, b) => b.toMillis() - a.toMillis())[0];
-  const chip = pend ? `<span class="chip warn">${pend} unsynced change${pend > 1 ? "s" : ""}</span>` : unapplied ? `<span class="chip warn">Waiting for the TV… (last seen ${ago(seen)})</span>` : `<span class="chip ok">Synced ✓</span>`;
-  return `<p class="dim">These are the settings of ${esc(S.devices.find(d => d.id === curTv())?.name || "your TV")}. Each TV has its own. Change what you like, then press <b>Sync to TV</b>. If the TV is off, it applies them when it next starts.</p>
-    ${Object.entries(groups).map(([g, list]) => `<h3>${esc(g)}</h3><div class="card">${list.map(s => {
+  const chip = pend ? `<span class="chip warn">${pend} unsent change${pend > 1 ? "s" : ""}</span>` : unapplied ? `<span class="chip warn">Waiting for the TV… (last seen ${ago(seen)})</span>` : `<span class="chip ok">Up to date</span>`;
+  return `${allDevices().length > 1 ? "" : `<p class="dim" style="margin-top:0">${esc(S.devices.find(d => d.id === curTv())?.name || "Your TV")}</p>`}
+    ${Object.entries(groups).map(([g, list], gi) => fold("set-" + gi, esc(g), String(list.length), list.map(s => {
       const v = curVal(s.key), changed = s.key in S.pending;
       if (s.type === "text") return `<div class="row ${changed ? "changed" : ""}" style="flex-wrap:wrap"><div class="grow">${esc(s.label)}</div><textarea class="txt" rows="4" style="width:100%;margin-top:.4rem" placeholder="https://..." data-act="set" data-key="${esc(s.key)}">${esc(v || "")}</textarea></div>`;
       const ctl = s.type === "bool" ? `<input type="checkbox" class="tog" data-act="set" data-key="${esc(s.key)}" ${v ? "checked" : ""}>` :
         `<select class="set" data-act="set" data-key="${esc(s.key)}">${s.options.map(o => `<option value="${esc(o.value)}" ${String(v) === o.value ? "selected" : ""}>${esc(o.label)}</option>`).join("")}${!s.options.some(o => o.value === String(v)) && v != null ? `<option selected>${esc(v)} (set on the TV)</option>` : ""}</select>`;
-      return `<div class="row ${changed ? "changed" : ""}"><div class="grow">${esc(s.label)}</div>${ctl}</div>`; }).join("")}</div>`).join("")}
-    <div class="syncbar">${chip}<span style="flex:1"></span><button class="btn gold" data-act="sync" ${pend ? "" : "disabled"}>Sync to TV</button></div>`;
+      return `<div class="row ${changed ? "changed" : ""}"><div class="grow">${esc(s.label)}</div>${ctl}</div>`; }).join(""), gi === 0)).join("")}
+    <div class="syncbar">${chip}<span style="flex:1"></span><button class="btn gold" data-act="sync" ${pend ? "" : "disabled"}>Send to TV</button></div>`;
 }
 function tvsView() {
-  const own = S.user.uid, groups = [own, ...S.joined.map(j => j.owner)];
-  const row = d => `<div class="row"><div class="grow"><b>${esc(d.name || "TV")}</b>
-      <div class="sub"><span data-ls="${esc(d.id)}">${statusHtml(d)}</span></div><div style="margin-top:.35rem">${d.appVersion ? `<span class="chip ok">App v${esc(String(d.appVersion).replace(/-guest$/, ""))}</span>` : `<span class="chip warn">Version unknown</span>`}<span class="chip">${esc(d.kind === "guest" ? "Guest app" : d.kind === "mobile" ? "Phone app" : "Home app")}</span><span class="chip">ID ${esc(d.id.slice(-4))}</span></div>
-      <div class="actions"><button class="btn ${d.muted ? "ghost" : ""}" data-act="mute-tv" data-id="${esc(d.id)}" data-sp="${esc(d.space)}">${d.muted ? "🔕 Muted" : "🔔 Alerts on"}</button><button class="btn gold" data-act="refresh-tv" data-id="${esc(d.id)}" data-sp="${esc(d.space)}">↻ Sync library</button><button class="btn ghost" data-act="rename-tv" data-id="${esc(d.id)}" data-sp="${esc(d.space)}">Rename</button><button class="btn ghost" data-act="remove-tv" data-id="${esc(d.id)}" data-sp="${esc(d.space)}">Remove</button></div></div></div>`;
+  const own = S.user.uid, groups = [own, ...S.joined.map(j => j.owner)], total = allDevices().length;
+  const row = d => `<div class="row" role="button" tabindex="0" style="cursor:pointer;min-height:60px" data-act="tv-more" data-id="${esc(d.id)}" data-sp="${esc(d.space)}">
+    <span class="${isOnline(d) ? "on" : "off"}">${ico(d.kind === "mobile" ? "phone" : "tv")}</span><div class="grow"><b>${esc(d.name || "TV")}</b><div class="sub"><span data-ls="${esc(d.id)}">${statusHtml(d)}</span></div></div><span class="dim">${ico("more")}</span></div>`;
   const list = groups.map(sp => {
     const devs = S.allDevs[sp] || [];
-    if (sp === own && !devs.length && groups.length === 1) return "";
-    return `<h3>${esc(spaceName(sp))}${sp !== own ? ` <button class="btn ghost" style="margin-left:.5rem;padding:.25rem .7rem;font-size:.8rem" data-act="leave-space" data-sp="${esc(sp)}">Leave</button>` : ""}</h3>
-      ${devs.length ? `<div class="card">${devs.map(row).join("")}</div>` : `<p class="dim">No TVs linked yet.</p>`}`;
+    if (!devs.length && sp === own) return "";
+    return `${groups.length > 1 ? `<h3>${esc(spaceName(sp))}${sp !== own ? ` <button class="btn ghost" style="margin-left:.5rem" data-act="leave-space" data-sp="${esc(sp)}">Leave</button>` : ""}</h3>` : ""}
+      ${devs.length ? `<div class="card" style="padding:.2rem 1rem">${devs.map(row).join("")}</div>` : `<p class="dim">No TVs linked yet.</p>`}`;
   }).join("");
-  return `<div class="card"><b>Link a TV</b><p class="dim">On the TV: <b>Settings → Projector Room</b> shows a code. Type it here, or scan the TV's QR code.</p>
-    <div class="tools"><input class="txt" id="code" placeholder="ABCD-EFGH" maxlength="9" value="${esc(fmtCode(S.linkParam))}" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;letter-spacing:.1em;min-width:160px">
-    <button class="btn gold" data-act="link">Link</button><button class="btn" data-act="scan">📷 Scan QR</button></div></div>
-    <h3 style="display:none"></h3>${list || `<p class="dim">No TVs linked yet.</p>`}
-    ${watchBlock()}
-    ${shareBlock()}
-    <div class="card" style="margin-top:1rem"><b>Join someone's TVs</b><p class="dim">Got an invite code from another person? Type it here to manage their TVs with your own Google sign-in.</p>
-    <div class="tools"><input class="txt" id="joincode" placeholder="ABCD-EFGH" autocapitalize="characters" autocomplete="off" maxlength="9" style="text-transform:uppercase;letter-spacing:.1em;min-width:160px"><button class="btn gold" data-act="join">Join</button></div></div>`;
+  return `${list || `<div class="empty"><b>No TV linked yet</b><p>Open Settings → Projector Room on the TV to get its code.</p></div>`}
+    <button class="btn gold" style="width:100%;margin-bottom:1.2rem" data-act="link-open">${ico("plus")}Link a TV</button>
+    ${watchBlock()}${shareBlock()}
+    ${fold("join", "Join someone's TVs", "", `<p class="dim" style="margin-top:0">Type the invite code they gave you.</p>
+    <div class="tools"><input class="txt" id="joincode" placeholder="ABCD-EFGH" aria-label="Invite code" autocapitalize="characters" autocomplete="off" maxlength="9" style="text-transform:uppercase;letter-spacing:.1em;min-width:150px;flex:1"><button class="btn gold" data-act="join">Join</button></div>`)}`;
 }
 // Which TVs and phones share watched info. Devices in the same group see each other's progress; the rest share nothing.
 const WATCH_GROUPS = ["A", "B", "C", "D", "E", "F"];
 function watchBlock() {
   if (S.devices.length < 2) return "";
   const members = g => S.devices.filter(d => S.watchGroups[d.id] === g);
-  return `<h3>Share watched info</h3><div class="card">
-    <p class="dim" style="margin-top:0">Pick the same group for the TVs and phones that should share where a film was left. A device set to <b>Not shared</b> keeps its own progress, even on the same Google account. Needs app 0.55 (TV) or 0.6 (phone) or newer.</p>
+  return fold("watch", "Share watched info", (n => n ? n + " sharing" : "Off")(S.devices.filter(d => S.watchGroups[d.id]).length), `
+    <p class="dim" style="margin-top:0">Devices in the same group remember where each film was left.</p>
     ${S.devices.map(d => `<div class="row"><div class="grow"><b>${esc(d.name || "TV")}</b> <span class="dim">${esc(d.kind === "mobile" ? "Phone" : d.kind === "guest" ? "Guest TV" : "TV")}</span></div>
       <select class="set" data-act="wg" data-id="${esc(d.id)}"><option value="">Not shared</option>${WATCH_GROUPS.map(g => `<option value="${g}" ${S.watchGroups[d.id] === g ? "selected" : ""}>Group ${g}</option>`).join("")}</select></div>`).join("")}
-    ${WATCH_GROUPS.filter(g => members(g).length).map(g => `<p class="dim" style="margin:.5rem 0 0"><b>Group ${g}:</b> ${members(g).map(d => esc(d.name || "TV")).join(" · ")}${members(g).length === 1 ? " (nobody to share with yet)" : ""}</p>`).join("")}
-  </div>`;
+    ${WATCH_GROUPS.filter(g => members(g).length).map(g => `<p class="dim" style="margin:.5rem 0 0"><b>Group ${g}:</b> ${members(g).map(d => esc(d.name || "TV")).join(" · ")}${members(g).length === 1 ? " (nobody to share with yet)" : ""}</p>`).join("")}`);
 }
 function shareBlock() {
   const inv = S.invite && S.invite.expires > Date.now() ? S.invite : null;
-  return `<h3>People who can manage your TVs</h3><div class="card">
+  return fold("people", "People who can manage", S.members.length ? String(S.members.length) : "Only you", `
     ${S.members.length ? S.members.map(m => `<div class="row"><div class="grow"><b>${esc(m.name || m.email || "Someone")}</b><div class="sub">${esc(m.email || "")}</div></div><button class="btn ghost" data-act="remove-member" data-id="${esc(m.id)}">Remove</button></div>`).join("") : `<p class="dim" style="margin:.2rem 0">Only you, so far.</p>`}
     ${inv ? `<p style="margin:.8rem 0 .2rem">Give this code to the person (valid 30 minutes):</p><div style="font:700 1.8rem monospace;letter-spacing:.15em;color:var(--gold)">${esc(inv.code.slice(0, 4))}-${esc(inv.code.slice(4))}</div>` : ""}
     <div class="btns" style="justify-content:flex-start"><button class="btn gold" data-act="invite">${inv ? "New code" : "Invite someone"}</button></div>
-    <p class="dim">They sign in with their own Google account and see and change the same films, hides and settings as you. They can't link new TVs into your space.</p></div>`;
+    <p class="dim">They sign in with their own Google account and see and change the same films, hides and settings as you. They can't link new TVs into your space.</p>`);
 }
 function selbar() {
   if (!S.selecting || !["library", "series", "hidden"].includes(S.view)) return "";
@@ -737,13 +871,28 @@ function modalHtml() {
   if (m.type === "confirm") inner = `<h3>${esc(m.title)}</h3><div>${m.body}</div><div class="btns"><button class="btn ghost" data-act="modal-close">Cancel</button><button class="btn red" data-act="modal-ok">${esc(m.ok)}</button></div>`;
   else if (m.type === "sheet") {
     const it = m.item, d = disp(it);
-    inner = `<div class="head"><div class="poster">${d.poster ? `<img src="${esc(d.poster)}" alt="">` : `<div class="noposter">🎬</div>`}</div><div><h3>${esc(d.title)}</h3><div class="dim">${esc(d.year || "")}</div>
-      <div>${d.matched ? `<span class="chip ok">Matched</span>` : `<span class="chip bad">No match</span>`}${d.renamed ? `<span class="chip">Renamed</span>` : ""}${d.chosen ? `<span class="chip warn">Match chosen by you</span>` : ""}
-      ${it.durationMs ? `<span class="chip">${fmtDur(it.durationMs)}</span>` : ""}${it.sizeMb != null ? `<span class="chip">${it.sizeMb} MB</span>` : ""}</div>
-      <div class="sub dim" style="word-break:break-all;margin-top:.4rem">${esc(it.fileName || "")}</div></div></div>
-      <div class="btns" style="justify-content:flex-start">${hiddenSet().has(it.id) ? `<button class="btn gold" data-act="unhide-one" data-id="${esc(it.id)}">Unhide</button>` : `<button class="btn" data-act="hide-one" data-id="${esc(it.id)}">Hide</button>`}<button class="btn" data-act="rename" data-id="${esc(it.id)}">Rename</button>
-      <button class="btn" data-act="refetch" data-id="${esc(it.id)}">Refetch details</button>${d.chosen ? `<button class="btn ghost" data-act="reset-match" data-id="${esc(it.id)}">Back to automatic</button>` : ""}
-      <button class="btn" data-act="watch-one" data-id="${esc(it.id)}">${isW(it.id) ? "Mark as unwatched" : "Mark as watched"}</button>${it.youtube ? `<button class="btn red" data-act="yt-remove" data-id="${esc(it.id)}">Remove YouTube film</button>` : DELETE_ENABLED ? `<button class="btn red" data-act="delete-one" data-id="${esc(it.id)}">Delete from Drive</button>` : ""}<button class="btn ghost" data-act="modal-close">Close</button></div>`;
+    const id = `data-id="${esc(it.id)}"`, hid = hiddenSet().has(it.id);
+    inner = `<div class="head"><div class="poster">${d.poster ? `<img src="${esc(d.poster)}" alt="">` : `<div class="noposter dim">${ico("film")}</div>`}</div><div style="flex:1;min-width:0"><h3>${esc(d.title)}</h3><div class="dim">${[d.year, fmtDur(it.durationMs), it.sizeMb != null ? fmtSize(it.sizeMb * 1048576) : ""].filter(Boolean).map(esc).join(" · ")}</div>
+      ${d.matched ? "" : `<div><span class="chip bad">No match</span></div>`}<div class="sub dim" style="word-break:break-all;margin-top:.4rem;font-size:.8rem">${esc(it.fileName || "")}</div></div></div>
+      ${act("check", isW(it.id) ? "Mark as unwatched" : "Mark as watched", "watch-one", id)}${act(hid ? "show" : "hide", hid ? "Show on the TV again" : "Hide from the TV", hid ? "unhide-one" : "hide-one", id)}
+      ${act("search", d.matched ? "Wrong film? Choose the right one" : "Choose the right film", "refetch", id)}${d.chosen ? act("undo", "Back to the automatic match", "reset-match", id) : ""}${act("edit", "Rename", "rename", id)}
+      ${it.youtube ? act("trash", "Remove YouTube film", "yt-remove", id, "red") : it.magnet ? act("trash", "Remove magnet film", "mg-remove", id, "red") : DELETE_ENABLED ? act("trash", "Delete from Drive", "delete-one", id, "red") : ""}`;
+  } else if (m.type === "menu") {
+    inner = `<h3>${esc(m.title)}</h3>${m.sub ? `<p class="dim" style="margin-top:0;word-break:break-word">${m.sub}</p>` : ""}${m.rows()}`;
+  } else if (m.type === "add") {
+    inner = `<h3>Add a film</h3>${act("magnet", "Magnet link", "mg-add")}${act("play", "YouTube film", "yt-add")}
+      <p class="dim" style="font-size:.88rem">Films you put in your Google Drive folder show up by themselves.</p>`;
+  } else if (m.type === "view-opts") {
+    inner = `<h3>Sort and filter</h3><label class="row"><span class="grow">Show</span><select id="filter" class="set">${FILTERS.map(([v, l]) => `<option value="${v}" ${S.filter === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+      <label class="row"><span class="grow">Sort by</span><select id="sort" class="set">${SORTS.map(([v, l]) => `<option value="${v}" ${S.sort === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+      <label class="row"><span class="grow">Films and series apart</span><input type="checkbox" class="tog" id="grp" ${S.group ? "checked" : ""}></label>
+      ${act("select", "Select several", "select-close")}${act("sync", "Look for new films now", "refresh-close")}`;
+  } else if (m.type === "linktv") {
+    inner = `<h3>Link a TV</h3><p class="dim">On the TV, open <b>Settings → Projector Room</b>. Type the code it shows, or scan it.</p>
+      <div class="tools"><input class="txt" id="code" placeholder="ABCD-EFGH" aria-label="Code on the TV" maxlength="9" value="${esc(fmtCode(m.code || ""))}" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;letter-spacing:.1em;min-width:150px;flex:1"><button class="btn gold" data-act="link">Link</button></div>
+      <button class="btn" style="width:100%" data-act="scan">Scan the QR code</button>`;
+  } else if (m.type === "mg-add") {
+    inner = magnetModal(m);
   } else if (m.type === "rename") {
     inner = `<h3>Rename</h3><p class="dim">Changes the name shown on the TV. The file in Google Drive keeps its name.</p>
       <input class="txt" id="rn" style="width:100%" value="${esc(m.value)}"><div class="btns">${m.hasOverride ? `<button class="btn ghost" data-act="rename-reset">Use original name</button>` : ""}
@@ -793,7 +942,7 @@ function modalHtml() {
   } else if (m.type === "link") {
     inner = `<h3>Link this TV?</h3><p>${esc(m.name)} is showing the code <b>${esc(m.code)}</b>.</p><p class="dim">Give it a name you will recognise:</p><input class="txt" id="ln" style="width:100%" maxlength="40" value="${esc(m.name)}"><div class="btns"><button class="btn ghost" data-act="modal-close">Not now</button><button class="btn gold" data-act="link-yes">Link it</button></div>`;
   }
-  return `<div class="modal-bg" data-act="modal-bg"><div class="modal">${inner}</div><button class="modal-x" data-act="modal-close" aria-label="Close">&#10005;</button></div>`;
+  return `<div class="modal-bg" data-act="modal-bg"><div class="modal" role="dialog" aria-modal="true" tabindex="-1">${inner}</div><button class="modal-x" data-act="modal-close" aria-label="Close">&#10005;</button></div>`;
 }
 const candHtml = (c, attrs, on) => `<div class="cand ${on ? "on" : ""}" ${attrs}>${c.poster ? `<img src="${esc(c.poster)}" alt="">` : `<div class="np"></div>`}
   <div><b>${esc(c.title)}</b> <span class="dim">${esc(c.year || "")}</span><div class="sub dim">${esc((c.overview || "").slice(0, 140))}${(c.overview || "").length > 140 ? "…" : ""}</div></div></div>`;
@@ -808,15 +957,24 @@ function render() {
     return;
   }
   const views = { library: libraryView, series: seriesView, hidden: hiddenView, deleted: deletedView, notifications: notificationsView, attention: attentionView, settings: settingsView, tvs: tvsView };
-  const titles = { library: "Library", series: "Series", hidden: "Hidden", deleted: "Deleted", notifications: "Notifications", attention: "Needs attention", settings: "TV settings", tvs: "Linked TVs" };
+  // The page redraws itself whenever data arrives: what is being typed, and the place in an open window, stay as they are.
+  const a = document.activeElement, typed = a && a.id && /^(INPUT|TEXTAREA)$/.test(a.tagName) && !["checkbox", "radio"].includes(a.type) ? { id: a.id, v: a.value, s: a.selectionStart, e: a.selectionEnd } : null;
+  const place = shownModal === S.modal ? document.querySelector(".modal")?.scrollTop : 0, focusAct = a?.dataset?.act ? [a.dataset.act, a.dataset.id] : null, opened = shownModal !== S.modal && S.modal;
+  shownModal = S.modal;
   const scrollY = window.scrollY;
-  root.innerHTML = `${topbar()}<main>${["library", "series"].includes(S.view) ? "" : `<h2 style="margin-top:0">${titles[S.view]}</h2>`}${tvPicker()}${libStamp()}${views[S.view]()}${CREDIT}</main>${selbar()}${drawer()}${modalHtml()}${popupsHtml()}${S.toast ? `<div class="toast">${esc(S.toast)}</div>` : ""}`;
+  root.innerHTML = `${topbar()}<main>${libStamp()}${views[S.view]()}</main>${navbar()}${selbar()}${drawer()}${modalHtml()}${popupsHtml()}${S.toast ? `<div class="toast">${esc(S.toast)}</div>` : ""}`;
   window.scrollTo(0, scrollY);
+  const box = document.querySelector(".modal"); if (box && place) box.scrollTop = place;
+  const back = typed && document.getElementById(typed.id);
+  if (back) { back.value = typed.v; back.focus({ preventScroll: true }); try { back.setSelectionRange(typed.s, typed.e); } catch (e) {} }
+  else if (opened && box) box.focus({ preventScroll: true });
+  else if (focusAct) [...document.querySelectorAll(`[data-act="${focusAct[0]}"]`)].find(x => x.dataset.id === focusAct[1])?.focus({ preventScroll: true });
 }
+let shownModal = null;
 
 // ---------- actions ----------
 const find = id => allItems().find(i => i.id === id);
-const closeModal = () => { S.modal = null; render(); };
+const closeModal = () => { if (S.modal?.type === "mg-add") mgClose(S.modal); S.modal = null; render(); };
 function openRefetch(item) {
   S.modal = { type: "refetch", item, tab: "pick", loading: true, results: [], chosen: null, error: null, pasted: "", preview: null }; render();
   candidates(item).then(list => { if (S.modal?.item === item) { S.modal.results = list; S.modal.loading = false; S.modal.chosen = list.length ? 0 : null; render(); } })
@@ -831,6 +989,30 @@ const A = {
       run: async () => { S.modal = { type: "confirm", title: "Are you sure?", body: "Last check: sign out of Projector Room on this device?", ok: "Yes, sign out", run: async () => { signOut(auth); } }; render(); } };
     render();
   },
+  "drawer-bg": (el, e) => { if (e.target === el) { S.drawer = false; render(); } },
+  fold: el => { S.folds[el.dataset.id] = !el.dataset.on; render(); },
+  add: () => { S.modal = { type: "add" }; render(); },
+  "view-opts": () => { S.modal = { type: "view-opts" }; render(); },
+  "clear-filter": () => { S.filter = "all"; savePrefs(); render(); },
+  "select-close": () => { S.modal = null; A.select(); },
+  "refresh-close": async () => { S.modal = null; await A["refresh-tv"](); },
+  "link-open": () => { S.modal = { type: "linktv" }; render(); },
+  "series-more": () => {
+    const it = find(S.seriesId), d = disp(it), id = `data-id="${esc(it.id)}"`;
+    S.modal = { type: "menu", title: d.title, rows: () => act("check", isW(it.id) ? "Mark all as unwatched" : "Mark all as watched", "watch-series") + act("search", d.matched ? "Wrong series? Choose the right one" : "Choose the right series", "refetch", id) + (d.chosen ? act("undo", "Back to the automatic match", "reset-match", id) : "") + act("edit", "Rename", "rename", id) + act("hide", "Hide the series", "hide-series") + (DELETE_ENABLED ? act("trash", "Delete series", "delete-series", "", "red") : "") }; render();
+  },
+  "ep-more": el => {
+    const e = (find(S.seriesId)?.episodes || []).find(x => x.id === el.dataset.id); if (!e) return; const id = `data-id="${esc(e.id)}"`, hid = hiddenSet().has(e.id);
+    S.modal = { type: "menu", title: epLabel(e), sub: esc(e.name), rows: () => act("check", isW(e.id) ? "Mark as unwatched" : "Mark as watched", "watch-one", id) + act(hid ? "show" : "hide", hid ? "Show on the TV again" : "Hide from the TV", hid ? "unhide-one" : "hide-ep", id) + (DELETE_ENABLED ? act("trash", "Delete from Drive", "delete-ep", id, "red") : "") }; render();
+  },
+  "tv-more": el => {
+    const d = allDevices().find(x => x.id === el.dataset.id && x.space === el.dataset.sp); if (!d) return; const at = `data-id="${esc(d.id)}" data-sp="${esc(d.space)}"`;
+    S.modal = { type: "menu", title: d.name || "TV", sub: `${d.kind === "guest" ? "Guest app" : d.kind === "mobile" ? "Phone app" : "Home app"}${d.appVersion ? " · version " + esc(String(d.appVersion).replace(/-guest$/, "")) : ""} · ID ${esc(d.id.slice(-4))}`,
+      rows: () => act("gear", "Settings", "tv-settings", at) + act("sync", "Look for new films now", "tv-sync", at) + act("bell", d.muted ? "Turn alerts on" : "Turn alerts off", "tv-mute", at) + act("edit", "Rename", "rename-tv", at) + act("trash", "Remove", "remove-tv", at, "red") }; render();
+  },
+  "tv-settings": el => { S.modal = null; S.view = "settings"; A["pick-tv"](el); },
+  "tv-sync": async el => { S.modal = null; await A["refresh-tv"](el); },
+  "tv-mute": async el => { S.modal = null; await A["mute-tv"](el); },
   drawer: () => { S.drawer = !S.drawer; render(); },
   nav: el => { S.view = el.dataset.v; S.drawer = false; S.selecting = false; S.sel.clear(); render(); window.scrollTo(0, 0); },
   back: () => { S.view = "library"; S.selecting = false; S.sel.clear(); render(); },
@@ -874,7 +1056,47 @@ const A = {
   "yt-search": async () => {
     const m = S.modal, q = (document.getElementById("ytq")?.value || "").trim(); if (!m) return;
     m.q = q; if (!q) { m.error = "Type the film name to search for."; return render(); }
-    await ytSearch(m, q, null);
+    await ytSearch(m, q, null); if (m.type === "mg-add") await mgRuntime(m);
+  },
+  "mg-add": () => {
+    const tvs = magnetTvs(), d = tvs.find(x => x.id === curTv()) || tvs.find(isOnline) || tvs[0], k = d ? d.space + "|" + d.id : null;
+    const m = S.modal = { type: "mg-add", link: "", tv: k, tvs: new Set(k ? [k] : []), checkId: null, res: null, index: null, results: null, chosen: null, runtime: null, error: null }; mgOpen(m); render();
+  },
+  "mg-check": async () => {
+    const m = S.modal, text = (document.getElementById("mgl")?.value || "").trim(); if (!m) return;
+    m.link = text; m.error = null; m.res = null; m.index = null; m.results = null; m.chosen = null; m.all = false; m.checkId = null;
+    if (!magnetHash(text)) { m.error = "Paste a full magnet link. It starts with magnet:?xt=urn:btih:"; return render(); }
+    m.checkId = Math.random().toString(36).slice(2) + Date.now().toString(36); m.heard = Date.now(); render();
+    const id = m.checkId;
+    try { await merge(mgDoc(m.tv, "settings"), { magnetOpenAt: Date.now(), magnetCheck: { id, link: text, at: Date.now() } }); }
+    catch (e) { m.checkId = null; m.error = "Couldn't send the link: " + (e.code || e.message); return render(); }
+    // The first answer can take 20 seconds, finding people up to 45: silence much longer than that means nobody is listening.
+    const wait = setInterval(() => { if (S.modal !== m || m.checkId !== id || ["done", "failed"].includes(m.res?.state)) return clearInterval(wait); if (Date.now() - m.heard > (m.res ? 75000 : mgPhone(m) ? 120000 : 40000)) { clearInterval(wait); m.res = { ...(m.res || {}), state: "silent" }; render(); } }, 2000);
+  },
+  "mg-stop": () => { const m = S.modal; merge(mgDoc(m.tv, "settings"), { magnetCheck: { id: "stop-" + m.checkId, link: "", at: Date.now() } }).catch(() => {}); m.checkId = null; m.res = null; render(); },
+  "mg-again": () => { const m = S.modal; Object.assign(m, { link: "", checkId: null, res: null, index: null, results: null, chosen: null, error: null }); render(); },
+  "mg-all": () => { S.modal.all = true; render(); },
+  "mg-pick": async el => { const m = S.modal, i = +el.dataset.i; m.chosen = m.chosen === i ? null : i; render(); await mgRuntime(m); },
+  "mg-go": async () => {
+    const m = S.modal, f = m && mgFile(m); if (!f || !m.tvs.size || m.busy) return;
+    const typed = (document.getElementById("ytq")?.value || m.q || "").trim(), pick = m.chosen != null ? (m.results || [])[m.chosen] : null, own = m.index === m.res.index;
+    const key = m.res.hash + "_" + f.i, name = (pick ? pick.title : typed || f.n).trim();
+    m.busy = true; m.error = null; render();
+    try {
+      const bySpace = {}; m.tvs.forEach(k => { const [sp, id] = k.split("|"); (bySpace[sp] = bySpace[sp] || []).push(id); });
+      for (const [sp, ids] of Object.entries(bySpace)) {
+        const data = { magnets: { [key]: { title: name, link: m.link, index: f.i, file: f.n, size: f.s, ms: (own && m.res.ms) || m.runtime || null, at: Date.now(), tvs: ids } } };
+        if (pick) data.tmdb = { ["mg:" + key]: { id: pick.id, type: "movie", title: pick.title, year: pick.year || null, poster: pick.poster || null } };
+        await merge(doc(db, "users", sp, "data", "overrides"), data);
+      }
+      closeModal(); toast("Added. It shows up there within a few minutes.");
+    } catch (e) { m.busy = false; m.error = "Couldn't add it: " + (e.code || e.message); render(); }
+  },
+  "mg-remove": el => {
+    const id = el.dataset.id, key = id.slice(3);
+    S.modal = { type: "confirm", title: "Remove this magnet film?", body: `<p>${esc(names([id])[0])} disappears from the TVs.</p>`, ok: "Remove",
+      run: async () => { await merge(uidRef("data", "overrides"), { magnets: { [key]: deleteField() }, tmdb: { [id]: deleteField() }, titles: { [id]: deleteField() }, hidden: arrayRemove(id) }); toast("Removed."); } };
+    render();
   },
   "yt-pick": el => { const m = S.modal, i = +el.dataset.i; m.chosen = m.chosen === i ? null : i; render(); },
   "yt-tv": el => { const m = S.modal, k = el.dataset.k; m.tvs.has(k) ? m.tvs.delete(k) : m.tvs.add(k); render(); },
@@ -1042,23 +1264,32 @@ const A = {
     run: async () => { await deleteDoc(doc(db, "users", el.dataset.sp, "devices", el.dataset.id)); toast("Removed."); } }; render(); },
 };
 document.addEventListener("click", e => { const el = e.target.closest("[data-act]"); if (!el || el.tagName === "SELECT" || el.type === "checkbox" && el.dataset.act === "set") return; const f = A[el.dataset.act]; if (f) Promise.resolve(f(el, e)).catch(err => toast("Something went wrong: " + (err.message || err))); });
-document.addEventListener("change", e => { const el = e.target; if (el.dataset?.act === "wg") { A.wg(el).catch(err => toast("Something went wrong: " + (err.message || err))); return; } if (el.dataset?.act === "set" && el.tagName !== "TEXTAREA") A.set(el); if (el.id === "sort" || el.id === "filter" || el.id === "grp") { if (el.id === "sort") S.sort = el.value; else if (el.id === "filter") S.filter = el.value; else S.group = el.checked; savePrefs(); document.getElementById("gridbox").innerHTML = gridHtml(); } });
-document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "rfq") { e.preventDefault(); A["rf-search"](); } if (e.key === "Enter" && e.target.id === "ytl") { e.preventDefault(); A["yt-look"](); } if (e.key === "Enter" && e.target.id === "ytq") { e.preventDefault(); A["yt-search"](); } });
+document.addEventListener("change", e => { const el = e.target;
+  if (el.id === "tvsel") { const [sp, id] = el.value.split("|"); A["pick-tv"]({ dataset: { sp, id } }); return; }
+  if (el.id === "mgtv") { const m = S.modal; mgClose(m); m.tv = el.value; m.tvs = new Set([el.value]); m.checkId = null; m.res = null; mgOpen(m); render(); return; }
+  if (el.id === "mgf") { S.modal.index = +el.value; render(); return; }
+  if (el.dataset?.act === "wg") { A.wg(el).catch(err => toast("Something went wrong: " + (err.message || err))); return; } if (el.dataset?.act === "set" && el.tagName !== "TEXTAREA") A.set(el); if (el.id === "sort" || el.id === "filter" || el.id === "grp") { if (el.id === "sort") S.sort = el.value; else if (el.id === "filter") S.filter = el.value; else S.group = el.checked; savePrefs(); render(); } });
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") { if (S.modal) closeModal(); else if (S.drawer) { S.drawer = false; render(); } return; }
+  if ((e.key === "Enter" || e.key === " ") && e.target.getAttribute?.("role") === "button") { e.preventDefault(); e.target.click(); return; }
+  // Tab stays inside an open window.
+  if (e.key === "Tab") { const w = document.querySelector(".modal-bg"); if (w) { const f = [...w.querySelectorAll("button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex='0']")]; if (f.length) { const i = f.indexOf(document.activeElement); if (e.shiftKey ? i <= 0 : i === f.length - 1 || i < 0) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); } } } }
+  if (e.target.id === "mgl" && e.key === "Enter") { e.preventDefault(); A["mg-check"](); return; } if (e.key === "Enter" && e.target.id === "rfq") { e.preventDefault(); A["rf-search"](); } if (e.key === "Enter" && e.target.id === "ytl") { e.preventDefault(); A["yt-look"](); } if (e.key === "Enter" && e.target.id === "ytq") { e.preventDefault(); A["yt-search"](); } });
 document.addEventListener("input", e => { if (e.target.tagName === "TEXTAREA" && e.target.dataset?.act === "set") { const k = e.target.dataset.key, v = e.target.value, cur = S.status?.current?.[k]; if (String(v) === String(cur ?? "")) delete S.pending[k]; else S.pending[k] = v; const sb = document.querySelector('[data-act="sync"]'); if (sb) sb.disabled = !Object.keys(S.pending).length; return; } if (e.target.id === "code" || e.target.id === "joincode") { const f = fmtCode(e.target.value); if (e.target.value !== f) e.target.value = f; return; } if (e.target.id === "q") { S.q = e.target.value; document.getElementById("gridbox").innerHTML = gridHtml(); } });
 
 // ---------- back button, install, offline shell ----------
-// Back opens the menu first (after closing anything open on top); pressing it again leaves.
+// Back closes what is open on top, then returns to the library; from there it leaves.
 history.replaceState({ pr: 0 }, "");
 history.pushState({ pr: 1 }, "");
 addEventListener("popstate", () => {
   if (document.getElementById("scanner")) { history.pushState({ pr: 1 }, ""); stopScan(); return; }
   if (!S.user) return;
-  if (S.modal || S.selecting || S.view === "series" || !S.drawer) {
+  if (S.modal || S.drawer || S.selecting || S.view !== "library") {
     history.pushState({ pr: 1 }, "");
-    if (S.modal) closeModal(); else if (S.selecting) A.select(); else if (S.view === "series") A.back(); else { S.drawer = true; render(); }
+    if (S.modal) closeModal(); else if (S.drawer) { S.drawer = false; render(); } else if (S.selecting) A.select(); else A.back();
     return;
   }
-  S.drawer = false; history.back();
+  history.back();
 });
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); S.installEvt = e; render(); });
 addEventListener("appinstalled", () => { S.installEvt = null; render(); });
