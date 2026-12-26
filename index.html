@@ -52,7 +52,7 @@
   .facts { display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:.6rem; margin-top:.8rem; } .facts div { font-weight:600; } .facts span { display:block; color:var(--dim); font-size:.8rem; font-weight:400; }
   label.pickrow { display:flex; align-items:center; gap:.7rem; min-height:44px; }
   input[type=checkbox]:not(.tog), input[type=radio] { width:20px; height:20px; accent-color:var(--gold); }
-  @media (min-width:900px) { .navbar { top:0; bottom:auto; left:auto; right:1rem; border:0; background:none; height:60px; } .navb { flex-direction:row; padding:0 .9rem; font-size:.92rem; min-height:60px; gap:.45rem; } .navb .n { position:static; } .bar { padding-right:30rem !important; min-height:60px; } main { padding-bottom:3rem !important; } }
+  @media (min-width:900px) { .navbar { top:0; bottom:auto; left:auto; right:1rem; border:0; background:none; height:60px; } .navb { flex-direction:row; padding:0 .9rem; font-size:.92rem; min-height:60px; gap:.45rem; } .navb .n { position:static; } .bar { padding-right:38rem !important; min-height:60px; } main { padding-bottom:3rem !important; } }
   @media (prefers-reduced-motion:reduce) { * { transition:none !important; } .spin { animation-duration:3s; } }
   .avatar { width:32px; height:32px; border-radius:50%; background:#2b211e; }
   .drawer-bg { position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:8; }
@@ -96,7 +96,7 @@
   .modal { background:var(--panel); width:100%; max-width:560px; max-height:92vh; overflow:auto; border-radius:18px 18px 0 0; padding:1.2rem; }
   @media (min-width:700px) { .modal-bg { align-items:center; } .modal { border-radius:18px; } }
   .modal-x { position:fixed; top:14px; right:14px; z-index:21; width:44px; height:44px; border-radius:50%; border:0; background:rgba(40,32,30,.92); color:#fff; font-size:20px; line-height:1; cursor:pointer; box-shadow:0 2px 10px rgba(0,0,0,.5); }
-  .mgbadge { position:absolute; right:6px; bottom:6px; background:#2f6f9f; color:#fff; font-size:.62rem; font-weight:700; padding:.08rem .4rem; border-radius:.3rem; }
+  .mgbadge { position:absolute; bottom:5px; right:5px; width:20px; height:20px; display:grid; place-items:center; background:rgba(0,0,0,.72); border-radius:5px; } .mgbadge .i { width:13px; height:13px; }
   .ytbadge { position:absolute; right:6px; bottom:6px; background:#e62117; color:#fff; font-size:.62rem; font-weight:700; padding:.08rem .4rem; border-radius:.3rem; }
   .wbadge { position:absolute; left:6px; top:6px; background:rgba(111,207,151,.92); color:#07210f; font-size:.72rem; font-weight:700; padding:.1rem .45rem; border-radius:999px; }
   .credit { color:var(--dim); font-size:.75rem; line-height:1.4; text-align:center; margin:2rem 0 5rem; }
@@ -212,8 +212,30 @@ function releaseTitle(name) {
   const years = [...t.matchAll(/\b(19|20)\d{2}\b/g)].filter(m => m.index > 0);
   if (years.length) { const y = years[years.length - 1]; year = +y[0]; t = t.slice(0, y.index); }
   t = t.replace(/\b(2160p|1080p|720p|480p|4k|uhd|hdr\d*|blu ?ray|brrip|bdrip|web ?dl|webrip|hdrip|dvdrip|x26[45]|h ?26[45]|hevc|av1|aac|ddp?\d?|10bit)\b.*$/i, "");
-  return { title: t.replace(/\s{2,}/g, " ").replace(/[\s-]+$/, "").trim(), year };
+  t = t.replace(/\s{2,}/g, " ").replace(/[\s-]+$/, "").trim();
+  if (year && t.endsWith(" " + year)) t = t.slice(0, -5).trim(); // the year stood there twice
+  return { title: t, year };
 }
+// The name inside a magnet link itself, known before anything is looked up.
+function magnetName(link) { try { return new URLSearchParams(String(link || "").trim().replace(/^magnet:\?/i, "")).get("dn") || ""; } catch (e) { return ""; } }
+// What to ask TMDB, in order. It finds nothing for "Interstellar 2014", yet "Blade Runner 2049" is a whole title: so first as typed, then with the year apart.
+function filmQueries(text, year) {
+  const q = String(text || "").trim(), m = q.match(/^(.+?)[\s(\[]+((?:19|20)\d{2})[)\]]?$/), out = [];
+  if (year) out.push({ query: q, year });
+  out.push({ query: q });
+  if (m) out.push({ query: m[1].trim(), year: +m[2] }, { query: m[1].trim() });
+  return out;
+}
+// Where a magnet film is kept: "<hash>_<file number>", number 0 meaning "the main video, found when it is played".
+// A link that is already there keeps its place, so the film isn't listed twice and stays where it was left.
+function magnetKey(keys, hash, index, main = false) {
+  const same = keys.filter(k => k.startsWith(hash + "_")), zero = hash + "_0";
+  if (index && !(main && same.includes(zero))) return hash + "_" + index;
+  return same.includes(zero) ? zero : same[0] || zero;
+}
+// A magnet film is asked about after 30 days, and again 30 days after each Keep.
+const MAGNET_DAYS = 30;
+const magnetOld = (e, now) => !!e.at && now - Math.max(e.at, e.keptAt || 0) >= MAGNET_DAYS * 86400000;
 // </pure>
 
 // ---------- data helpers ----------
@@ -232,6 +254,9 @@ const verGte = (a, b) => { const x = verParts(a), y = verParts(b); for (let i = 
 const TV_HIDE_MIN = "0.40";
 // The TV whose library is shown: the one picked last, else the first linked one.
 const curTv = () => S.devices.some(d => d.id === S.tv) ? S.tv : (S.devices[0]?.id || null);
+const magnetItem = (key, e) => ({ id: "mg:" + key, kind: "film", title: e.title, searchTitle: e.title, magnet: true, added: new Date(e.at || 0).toISOString(), fileName: e.file || "", durationMs: e.ms || null, sizeMb: e.size ? Math.round(e.size / 1048576) : null, matched: !!(S.overrides.tmdb || {})["mg:" + key] });
+// Every magnet film, whichever device it is on; newest first.
+const magnetItems = () => Object.entries(S.overrides.magnets || {}).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).map(([k, e]) => magnetItem(k, e));
 function allItems() {
   const m = new Map();
   const tv = curTv();
@@ -245,7 +270,7 @@ function allItems() {
   for (const [key, e] of Object.entries(mgs)) {
     const id = "mg:" + key;
     if (m.has(id) || (tv && !(e.tvs || []).includes(tv))) continue;
-    m.set(id, { id, kind: "film", title: e.title, searchTitle: e.title, magnet: true, added: new Date(e.at || 0).toISOString(), fileName: e.file || "", durationMs: e.ms || null, sizeMb: e.size ? Math.round(e.size / 1048576) : null, matched: !!(S.overrides.tmdb || {})[id] });
+    m.set(id, magnetItem(key, e));
   }
   return [...m.values()];
 }
@@ -494,12 +519,13 @@ function ytClean(raw) {
   return { title: t || String(raw || "").trim(), year };
 }
 async function ytSearch(m, q, year) {
+  const mine = m.searchNo = (m.searchNo || 0) + 1; // a newer search makes this one's answer unwanted
   m.sloading = true; m.error = null; render();
   try {
-    let res = await tmdb("/search/movie", year ? { query: q, year } : { query: q });
-    if (!(res.results || []).length && year) res = await tmdb("/search/movie", { query: q });
+    let res = {};
+    for (const ask of filmQueries(q, year)) { res = await tmdb("/search/movie", ask); if (m.searchNo !== mine) return; if ((res.results || []).length) break; }
     m.results = (res.results || []).slice(0, 8).map(r => asMatch(r, "movie")); m.chosen = m.results.length ? 0 : null;
-  } catch (e) { m.error = "Couldn't search TMDB: " + e.message; m.results = []; m.chosen = null; }
+  } catch (e) { if (m.searchNo !== mine) return; m.error = "Couldn't search TMDB: " + e.message; m.results = []; m.chosen = null; }
   m.sloading = false; if (S.modal === m) render();
 }
 
@@ -508,7 +534,14 @@ async function ytSearch(m, q, year) {
 const MAGNET_MIN = { home: "0.57", mobile: "0.17" };
 const canMagnet = d => MAGNET_MIN[d.kind] ? verGte(d.appVersion || "0", MAGNET_MIN[d.kind]) : false;
 const mgPhone = m => magnetTvs().find(d => d.space + "|" + d.id === m.tv)?.kind === "mobile";
+const hereDevices = () => allDevices().filter(d => d.space === (S.space || S.user.uid));
 const magnetTvs = () => allDevices().filter(canMagnet);
+// Playing a film that was added without a check came a version later.
+const MAGNET_PLAIN = { home: "0.58", mobile: "0.18" };
+const mgKind = d => !!MAGNET_MIN[d.kind];
+const mgNote = (d, plain) => !mgKind(d) ? "The Guest app can't play magnet films" : !verGte(d.appVersion || "0", (plain ? MAGNET_PLAIN : MAGNET_MIN)[d.kind]) ? "Update SS Talkies there first, then it plays" : "";
+// Every linked device is listed, so one that can't play yet says why instead of being missing.
+const mgDevices = (m, act, plain, devs = allDevices()) => devs.map(d => { const k = d.space + "|" + d.id, n = mgNote(d, plain); return `<label class="pickrow"><input type="checkbox" data-act="${act}" data-k="${esc(k)}" ${m.tvs.has(k) ? "checked" : ""} ${mgKind(d) ? "" : "disabled"}><span>${esc(d.name || "TV")}${n ? `<br><span class="dim" style="font-size:.82rem">${n}</span>` : ""}</span></label>`; }).join("");
 const mgDoc = (k, name) => { const [sp, id] = k.split("|"); return doc(db, "users", sp, "data", name + "_" + id); };
 let mgTimer = 0, mgUnsub = null;
 function mgOpen(m) {
@@ -519,13 +552,18 @@ function mgOpen(m) {
   mgUnsub = onSnapshot(mgDoc(m.tv, "settingsStatus"), d => {
     const c = d.data()?.magnetCheck; if (S.modal !== m || !c || !m.checkId || c.id !== m.checkId) return;
     const first = !(m.res?.files) && c.files; m.res = c; m.heard = Date.now(); if (m.index == null && c.index != null) m.index = c.index;
-    if (first) { const t = releaseTitle(mgFile(m)?.n || c.name || ""); m.q = t.title; m.year = t.year; if (m.q) ytSearch(m, m.q, m.year).then(() => mgRuntime(m)); }
+    if (first) mgGuess(m, mgFile(m)?.n || c.name);
     render();
   }, () => {});
 }
 function mgClose(m) {
   clearInterval(mgTimer); mgUnsub?.(); mgUnsub = null;
   if (m.tv) merge(mgDoc(m.tv, "settings"), { magnetOpenAt: 0, ...(m.checkId ? { magnetCheck: { id: "stop-" + m.checkId, link: "", at: Date.now() } } : {}) }).catch(() => {});
+}
+// Looks the film up by a release name, unless you have already typed or picked something yourself.
+function mgGuess(m, name) {
+  const t = releaseTitle(name); if (m.touched || !t.title || (t.title === m.q && m.results?.length)) return;
+  m.q = m.shownQ = t.title; m.year = t.year; ytSearch(m, m.q, m.year).then(() => mgRuntime(m));
 }
 const mgFile = m => (m.res?.files || []).find(f => f.i === m.index);
 // The film's length from TMDB, for when the video itself doesn't tell.
@@ -535,33 +573,72 @@ async function mgRuntime(m) {
   if (S.modal === m) render();
 }
 const MG_WHY = { link: "That isn't a complete magnet link.", busy: "A film is playing or downloading there. Stop it, then check again.", nobody: "Nobody is sharing this right now. Try another link.", novideo: "There is no video in this link.", engine: "The magnet player couldn't start there. Try again." };
-function magnetModal(m) {
-  const tvs = magnetTvs(), res = m.res, st = m.checkId ? (res?.state || "asking") : null, failed = st === "failed" || st === "silent";
-  const running = st && !failed && st !== "done", phone = mgPhone(m), dev = phone ? "phone" : "TV";
-  if (!tvs.length) return `<h3>Add a magnet link</h3><p>No linked TV or phone can play magnet films yet.</p><p class="dim">It needs the SS Talkies Home app ${MAGNET_MIN.home} or newer on a TV, or version ${MAGNET_MIN.mobile} on a phone. Update it in the app's Settings.</p>`;
-  let h = `<h3>Add a magnet link</h3><label class="dim" for="mgl">Magnet link</label><textarea class="txt" id="mgl" rows="2" style="width:100%;margin:.3rem 0 .6rem;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:.6rem .8rem;font:inherit" placeholder="magnet:?xt=…" ${running || m.busy ? "disabled" : ""}>${esc(m.link || "")}</textarea>`;
-  if (tvs.length > 1) h += `<label class="row" style="padding-top:0"><span class="grow">Try it on</span><select class="set" id="mgtv" ${running ? "disabled" : ""}>${tvs.map(d => `<option value="${esc(d.space + "|" + d.id)}" ${m.tv === d.space + "|" + d.id ? "selected" : ""}>${esc(d.name || "TV")}${isOnline(d) ? "" : " (off)"}</option>`).join("")}</select></label>`;
-  if (m.error) h += `<p class="chip bad" role="alert">${esc(m.error)}</p>`;
-  if (failed) h += `<div class="verdict bad" role="alert"><b>${st === "silent" ? `The ${dev} didn't answer` : "Can't use this link"}</b>${st === "silent" ? `Open SS Talkies on the ${dev}, on its film list, and check again.` : esc(MG_WHY[res.why] || "Something went wrong. Try again.")}</div>`;
-  if (running) {
-    const at = { asking: 0, starting: 0, finding: 1, reading: 2, testing: 3 }[st] ?? 0;
-    h += `<ul class="steps" aria-live="polite">${[`Asking the ${dev}`, "Finding people who share it", `Checking the ${dev} can play it`, `Testing the speed${st === "testing" && res.secondsLeft ? ` · ${res.secondsLeft} s left` : ""}`].map((t, i) => `<li class="${i < at ? "ok" : i === at ? "now" : ""}">${i < at ? ico("check") : i === at ? `<span class="spin"></span>` : `<span style="width:22px"></span>`}${t}</li>`).join("")}</ul>`;
-  }
-  if (st === "asking" && phone) h += `<p class="dim">Open SS Talkies on the phone, on its film list. If it is this phone, wait there about 10 seconds, then come back here.</p>`;
-  const f = mgFile(m);
-  if (f && !failed) {
-    const own = m.index === res.index, ms = (own && res.ms) || m.runtime, v = st === "done" ? verdict(res.speed, f.s, ms, own ? res.videoOk !== false : true) : null;
-    if (v) h += `<div class="verdict ${v.level}" role="status"><b>${v.title}</b>${esc(v.text)}${own && res.audioOk === false ? " The sound may not play there." : ""}</div>`;
-    const fact = (a, b) => b ? `<div>${esc(b)}<span>${a}</span></div>` : "";
-    h += `<div class="facts">${fact("Quality", quality(own ? res : {}, f.n))}${fact("Size", fmtSize(f.s))}${fact("Speed", res.speed ? (res.speed / 1e6).toFixed(1) + " MB/s" : "")}${fact("Sharing", res.seeders != null ? String(res.seeders) : "")}${fact("Length", fmtDur(ms))}${fact("Sound", own ? (res.audio || []).join(", ") : "")}</div>`;
-    if (res.files.length > 1) h += `<label class="row"><span>File</span><select class="set grow" id="mgf" style="max-width:none">${res.files.map(x => `<option value="${x.i}" ${x.i === m.index ? "selected" : ""}>${esc(x.n)} (${fmtSize(x.s)})</option>`).join("")}</select></label>`;
-    h += `<h4 style="margin:1.2rem 0 .5rem">Which film is it?</h4><div class="tools" style="flex-wrap:nowrap"><input class="txt" id="ytq" aria-label="Film name" style="flex:1;min-width:0" autocomplete="off" value="${esc(m.q || "")}"><button class="btn" data-act="yt-search">Search</button></div>`;
+// The window in parts: while a check runs only the parts that changed are redrawn, so typing and tapping are never disturbed.
+const magnetModal = m => magnetParts(m).map((h, i) => `<div data-part="${i}">${h}</div>`).join("");
+let mgDrawn = [];
+// What is typed lives in m.link and m.q; it is put back after its part is redrawn.
+function mgTyped(m, box) { const l = box.querySelector("#mgl"), q = box.querySelector("#ytq"); if (l) l.value = m.link || ""; if (q) q.value = m.q || ""; }
+function mgPatch(m) {
+  const parts = magnetParts(m), els = document.querySelectorAll(".modal [data-part]"); if (els.length !== parts.length) return false;
+  parts.forEach((h, i) => { if (h === mgDrawn[i]) return; els[i].innerHTML = h; mgDrawn[i] = h; mgTyped(m, els[i]); });
+  return true;
+}
+function magnetParts(m) {
+  const testers = magnetTvs(), res = m.res, st = m.checkId ? (res?.state || "asking") : null, failed = st === "failed" || st === "silent";
+  const running = st && !failed && st !== "done", phone = mgPhone(m), dev = phone ? "phone" : "TV", f = mgFile(m), ok = !!magnetHash(m.link);
+  if (!allDevices().some(mgKind)) return [`<h3>Add a magnet link</h3><p>Link a TV or phone first.</p><p class="dim">Magnet films play in the SS Talkies Home app on a TV, and in the phone app.</p>`];
+  const parts = [`<h3>Add a magnet link</h3><label class="dim" for="mgl">Magnet link</label><textarea class="txt" id="mgl" rows="2" style="width:100%;margin:.3rem 0 .6rem;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:.6rem .8rem;font:inherit" placeholder="magnet:?xt=…" ${running || m.busy ? "disabled" : ""}></textarea>`];
+  parts.push(m.error ? `<p class="chip bad" role="alert">${esc(m.error)}</p>` : "");
+  parts.push(ok ? `<h4 style="margin:.6rem 0 .5rem">Which film is it?</h4><div class="tools" style="flex-wrap:nowrap"><input class="txt" id="ytq" data-shown="${esc(m.shownQ || "")}" aria-label="Film name" style="flex:1;min-width:0" autocomplete="off"><button class="btn" data-act="yt-search">Search</button></div>` : "");
+  let h = "";
+  if (ok) {
     const list = m.results || [], show = m.all ? list : list.slice(0, 2);
     h += m.sloading ? `<p class="dim">Searching…</p>` : show.map((c, i) => candHtml(c, `data-act="mg-pick" data-i="${i}" role="button" tabindex="0"`, m.chosen === i)).join("") + (list.length > 2 && !m.all ? `<button class="btn ghost" data-act="mg-all">Show ${list.length - 2} more</button>` : m.results && !list.length ? `<p class="dim">Not found. It is added with the name above.</p>` : "");
-    if (tvs.length > 1) h += `<h4 style="margin:1.2rem 0 .2rem">Show it on</h4>${tvs.map(d => `<label class="pickrow"><input type="checkbox" data-act="yt-tv" data-k="${esc(d.space + "|" + d.id)}" ${m.tvs.has(d.space + "|" + d.id) ? "checked" : ""}> ${esc(d.name || "TV")}</label>`).join("")}`;
+    h += `<h4 style="margin:1.2rem 0 .2rem">Show it on</h4>${mgDevices(m, "yt-tv", !f)}`;
   }
-  const canAdd = st === "done" && f && m.tvs.size && !m.busy;
-  return h + `<div class="btns">${running ? `<button class="btn ghost" data-act="mg-stop">Stop</button>` : st === "done" ? `<button class="btn ghost" data-act="mg-again">Try another link</button><button class="btn gold" data-act="mg-go" ${canAdd ? "" : "disabled"}>${m.busy ? "Adding…" : "Add film"}</button>` : `<button class="btn gold" data-act="mg-check">${failed ? "Check again" : "Check"}</button>`}</div>`;
+  parts.push(h); h = "";
+  if (ok && testers.length) {
+    h += `<h4 style="margin:1.2rem 0 .2rem">Check the link first <span class="dim" style="font-weight:400">(optional)</span></h4>`;
+    if (!st || failed) h += `<p class="dim" style="margin:.2rem 0 .6rem">Shows the quality and speed. SS Talkies must be open on the device that checks.</p>`;
+    h += `<div class="tools" style="flex-wrap:nowrap"><select class="set" id="mgtv" aria-label="Device that checks" style="flex:1;min-width:0;max-width:none" ${running ? "disabled" : ""}>${testers.map(d => `<option value="${esc(d.space + "|" + d.id)}" ${m.tv === d.space + "|" + d.id ? "selected" : ""}>${esc(d.name || "TV")}${isOnline(d) ? "" : " (off)"}</option>`).join("")}</select>${running ? `<button class="btn ghost" data-act="mg-stop">Stop</button>` : `<button class="btn" data-act="mg-check">${st ? "Check again" : "Check"}</button>`}</div>`;
+    if (failed) h += `<div class="verdict bad" role="alert"><b>${st === "silent" ? `The ${dev} didn't answer` : "Can't use this link"}</b>${st === "silent" ? `Open SS Talkies on the ${dev}, on its film list, and check again. Or add the film without a check.` : esc(MG_WHY[res.why] || "Something went wrong. Try again.")}</div>`;
+    if (running) {
+      const at = { asking: 0, starting: 0, finding: 1, reading: 2, testing: 3 }[st] ?? 0;
+      h += `<ul class="steps" aria-live="polite">${[`Asking the ${dev}`, "Finding people who share it", `Checking the ${dev} can play it`, `Testing the speed${st === "testing" && res.secondsLeft ? ` · ${res.secondsLeft} s left` : ""}`].map((t, i) => `<li class="${i < at ? "ok" : i === at ? "now" : ""}">${i < at ? ico("check") : i === at ? `<span class="spin"></span>` : `<span style="width:22px"></span>`}${t}</li>`).join("")}</ul>`;
+    }
+    if (st === "asking" && phone) h += `<p class="dim">Open SS Talkies on the phone, on its film list. If it is this phone, wait there about 10 seconds, then come back here.</p>`;
+    if (f && !failed) {
+      const own = m.index === res.index, ms = (own && res.ms) || m.runtime, v = st === "done" ? verdict(res.speed, f.s, ms, own ? res.videoOk !== false : true) : null;
+      if (v) h += `<div class="verdict ${v.level}" role="status"><b>${v.title}</b>${esc(v.text)}${own && res.audioOk === false ? " The sound may not play there." : ""}</div>`;
+      const fact = (a, b) => b ? `<div>${esc(b)}<span>${a}</span></div>` : "";
+      h += `<div class="facts">${fact("Quality", quality(own ? res : {}, f.n))}${fact("Size", fmtSize(f.s))}${fact("Speed", res.speed ? (res.speed / 1e6).toFixed(1) + " MB/s" : "")}${fact("Sharing", res.seeders != null ? String(res.seeders) : "")}${fact("Length", fmtDur(ms))}${fact("Sound", own ? (res.audio || []).join(", ") : "")}</div>`;
+      if (res.files.length > 1) h += `<label class="row"><span>File</span><select class="set grow" id="mgf" style="max-width:none">${res.files.map(x => `<option value="${x.i}" ${x.i === m.index ? "selected" : ""}>${esc(x.n)} (${fmtSize(x.s)})</option>`).join("")}</select></label>`;
+    }
+  }
+  parts.push(h);
+  parts.push(`<div class="btns">${ok && !m.tvs.size ? `<span class="dim" style="margin-right:auto;align-self:center">Choose where to show it</span>` : ""}<button class="btn gold" data-act="mg-go" ${ok && m.tvs.size && !m.busy ? "" : "disabled"}>${m.busy ? "Adding…" : "Add film"}</button></div>`);
+  return parts;
+}
+// A pasted link: the film is looked up at once, from the name inside the link.
+function mgLink(m, text) {
+  m.link = text; const t = text.trim(); if (t === m.lookedUp) return render();
+  m.lookedUp = t; m.searchNo = (m.searchNo || 0) + 1;
+  Object.assign(m, { error: t && !magnetHash(t) ? "Paste a full magnet link. It starts with magnet:?xt=urn:btih:" : null, checkId: null, res: null, index: null, results: null, chosen: null, all: false, touched: false, q: "", shownQ: "", runtime: null, sloading: false });
+  render(); if (magnetHash(t)) mgGuess(m, magnetName(t));
+}
+
+// ---------- the Magnets page ----------
+function magnetsView() {
+  const list = magnetItems(), devs = S.devices, spaces = S.joined.length ? `<p class="dim" style="margin-top:0">${esc(spaceName(S.space || S.user.uid))}</p>` : "";
+  const add = `<button class="btn gold" style="width:100%;margin-bottom:1.2rem" data-act="mg-add">${ico("plus")}Add a magnet link</button>`;
+  if (!list.length) return `${spaces}<div class="empty"><b>No magnet films yet</b><p>Paste a link here and choose which TVs and phones show the film.</p></div>${add}`;
+  return `${spaces}${add}<div class="card" style="padding:.2rem 1rem">${list.map(it => {
+    const e = S.overrides.magnets[it.id.slice(3)], d = disp(it), on = devs.filter(x => (e.tvs || []).includes(x.id)).map(x => x.name || "TV");
+    return `<div class="row" role="button" tabindex="0" style="cursor:pointer;min-height:60px" data-act="mg-more" data-id="${esc(it.id)}">
+      <div class="poster" style="width:46px;flex:none">${d.poster ? `<img src="${esc(d.poster)}" alt="">` : `<div class="noposter dim">${ico("film")}</div>`}</div>
+      <div class="grow"><b>${esc(d.title)}</b> <span class="dim">${esc(d.year || "")}</span><div class="sub" style="word-break:normal">${esc([quality({}, e.file), e.size ? fmtSize(e.size) : "Not checked"].filter(Boolean).join(" · "))}</div>
+        <div class="sub" style="word-break:normal">${on.length ? "On " + esc(on.join(", ")) : `<span class="chip bad">Not on any device</span>`}</div></div><span class="dim">${ico("more")}</span></div>`;
+  }).join("")}</div>`;
 }
 
 // ---------- link a TV ----------
@@ -628,7 +705,7 @@ async function linkTv(raw, name) {
 }
 
 // ---------- views ----------
-const TITLES = { library: "Library", series: "Library", hidden: "Hidden", deleted: "Deleted", notifications: "Notifications", attention: "To fix", settings: "TV settings", tvs: "TVs" };
+const TITLES = { library: "Library", series: "Library", hidden: "Hidden", deleted: "Deleted", notifications: "Notifications", attention: "To fix", settings: "TV settings", tvs: "TVs", magnets: "Magnets" };
 function topbar() {
   const sub = ["hidden", "deleted", "notifications", "settings"].includes(S.view);
   return `<div class="bar">${sub ? `<button class="icon" data-act="nav" data-v="${S.view === "settings" ? "tvs" : "library"}" aria-label="Back">${ico("back")}</button>` : ""}<h1>${S.view === "library" || S.view === "series" ? "Projector Room" : TITLES[S.view]}</h1>${tvPicker()}</div>`;
@@ -643,7 +720,7 @@ function libStamp() {
 }
 function tvPicker() {
   const all = allDevices();
-  if (all.length < 2 || !["library", "hidden", "attention", "settings"].includes(S.view)) return "";
+  if (all.length < 2 || !["library", "hidden", "attention", "settings", ...(S.joined.length ? ["magnets"] : [])].includes(S.view)) return "";
   const cur = curTv(), sp = S.space || S.user.uid;
   return `<select class="tvsel" id="tvsel" aria-label="Which TV">${all.map(d => `<option value="${esc(d.space + "|" + d.id)}" ${d.id === cur && d.space === sp ? "selected" : ""}>${esc(d.name || "TV")}${d.space !== S.user.uid ? ` (${esc(spaceName(d.space))})` : ""}</option>`).join("")}</select>`;
 }
@@ -653,9 +730,9 @@ const installable = () => !standalone() && (S.installEvt || isIos());
 // The four places, always in reach; what is needed less often waits under "More".
 function navbar() {
   if (S.selecting) return "";
-  const n = attention().length + stale().length;
+  const n = attention().length + stale().length + oldMagnets().length;
   const b = (v, icon, label, count) => { const on = v === "more" ? S.drawer : S.view === v || (v === "library" && S.view === "series") || (v === "tvs" && S.view === "settings"); return `<button class="navb ${on ? "on" : ""}" ${on ? 'aria-current="page"' : ""} data-act="${v === "more" ? "drawer" : "nav"}" data-v="${v}">${ico(icon)}<span>${label}</span>${count ? `<span class="n">${count}</span>` : ""}</button>`; };
-  return `<nav class="navbar" aria-label="Main">${b("library", "film", "Library")}${b("attention", "alert", "To fix", n)}${b("tvs", "tv", "TVs")}${b("more", "more", "More", allNotes().length)}</nav>`;
+  return `<nav class="navbar" aria-label="Main">${b("library", "film", "Library")}${b("magnets", "magnet", "Magnets")}${b("attention", "alert", "To fix", n)}${b("tvs", "tv", "TVs")}${b("more", "more", "More", allNotes().length)}</nav>`;
 }
 function drawer() {
   if (!S.drawer) return "";
@@ -670,7 +747,7 @@ function tile(it, opts = {}) {
   return `<div class="tile ${sel ? "sel" : ""} ${opts.dim ? "dim" : ""}" data-act="tile" data-id="${esc(it.id)}">
     <div class="poster">${d.poster ? `<img loading="lazy" src="${esc(d.poster)}" alt="">` : `<div class="noposter dim">${ico("film")}</div>`}
     ${it.kind === "series" ? `<span class="badge">${visibleEps(it).length} ep</span>` : ""}${isW(it.id) ? `<span class="wbadge">✓ Watched</span>` : tvDone(it) ? `<span class="wbadge">✓ Finished</span>` : ""}
-    ${it.youtube ? `<span class="ytbadge">YouTube</span>` : it.magnet ? `<span class="mgbadge">Magnet</span>` : ""}
+    ${it.youtube ? `<span class="ytbadge">YouTube</span>` : it.magnet ? `<span class="mgbadge" title="Magnet film" role="img" aria-label="Magnet film">${ico("magnet")}</span>` : ""}
     ${it.kind !== "series" && prog(it) > 0.02 && prog(it) < 0.9 ? `<div class="pbar"><i style="width:${Math.round(prog(it) * 100)}%"></i></div>` : ""}
     ${opts.note ? `<span class="hnote">${esc(opts.note)}</span>` : ""}
     ${S.selecting ? `<span class="check">${sel ? "✓" : ""}</span>` : ""}</div>
@@ -786,11 +863,20 @@ function attention() {
 const STALE_DAYS = 100;
 function stale() {
   const hs = hiddenSet(), rv = new Set(S.overrides.reviewed || []), limit = Date.now() - STALE_DAYS * 86400000;
-  return allItems().filter(i => !hs.has(i.id) && !rv.has(i.id)).map(i => ({ it: i, at: Date.parse(i.added) })).filter(x => x.at && x.at < limit).sort((a, b) => a.at - b.at);
+  return allItems().filter(i => !i.magnet && !hs.has(i.id) && !rv.has(i.id)).map(i => ({ it: i, at: Date.parse(i.added) })).filter(x => x.at && x.at < limit).sort((a, b) => a.at - b.at);
+}
+// Whichever device they are on; oldest first.
+const oldMagnets = () => magnetItems().filter(i => magnetOld(S.overrides.magnets[i.id.slice(3)], Date.now())).reverse();
+function oldMagnetsHtml(list) {
+  if (!list.length) return "";
+  return `<h3>Remove these magnet films?</h3><p class="dim" style="margin-top:0">Added more than ${MAGNET_DAYS} days ago. If you keep one, you're asked again in ${MAGNET_DAYS} days.</p><div class="card">${list.map(it => { const d = disp(it), id = `data-id="${esc(it.id)}"`; return `<div class="row">
+    <div class="poster" style="width:46px;flex:none">${d.poster ? `<img src="${esc(d.poster)}" alt="">` : `<div class="noposter dim">${ico("film")}</div>`}</div>
+    <div class="grow"><b>${esc(d.title)}</b> <span class="dim">${esc(d.year || "")}</span><div class="sub">Added ${Math.floor((Date.now() - Date.parse(it.added)) / 86400000)} days ago${seen(find(it.id)) ? " · watched" : ""}</div>
+      <div class="actions"><button class="btn red" data-act="mg-remove" ${id}>Remove</button><button class="btn" data-act="mg-keep" ${id}>Keep</button></div></div></div>`; }).join("")}</div>`;
 }
 function attentionView() {
-  const list = attention(), old = stale();
-  if (!list.length && !old.length) return `<div class="card"><b>All good ✓</b><p class="dim">Every film and series has a match and a poster, and nothing has been sitting for over ${STALE_DAYS} days.</p></div>`;
+  const list = attention(), old = stale(), mags = oldMagnets();
+  if (!list.length && !old.length && !mags.length) return `<div class="card"><b>All good ✓</b><p class="dim">Every film and series has a match and a poster, and nothing has been sitting for over ${STALE_DAYS} days.</p></div>`;
   const fix = list.length ? `<div class="card">${list.map(({ it, why }) => `<div class="row" data-act="tile" data-id="${esc(it.id)}" style="cursor:pointer">
     <div class="poster" style="width:46px;flex:none">${disp(it).poster ? `<img src="${esc(disp(it).poster)}" alt="">` : `<div class="noposter dim">${ico("film")}</div>`}</div>
     <div class="grow"><b>${esc(disp(it).title)}</b><div>${why.map(w => `<span class="chip bad">${esc(w)}</span>`).join("")}</div><div class="sub">${esc(it.fileName || it.searchTitle || "")}</div></div></div>`).join("")}</div>` : "";
@@ -801,7 +887,7 @@ function attentionView() {
         <div class="sub">Added ${Math.floor((Date.now() - at) / 86400000)} days ago${seen(it) ? " · watched" : ""}</div>
         <div class="actions"><button class="btn gold" data-act="keep-item" data-id="${esc(it.id)}">Keep</button>${DELETE_ENABLED ? `<button class="btn red" data-act="delete-one" data-id="${esc(it.id)}">Delete</button>` : ""}</div></div></div>`).join("")}</div>
     <div class="btns" style="justify-content:flex-start"><button class="btn ghost" data-act="keep-all">Keep all of these</button></div>`, !list.length) : "";
-  return fix + oldHtml;
+  return oldMagnetsHtml(mags) + (mags.length && fix ? "<h3>Need a match</h3>" : "") + fix + oldHtml;
 }
 function curVal(k) {
   if (k in S.pending) return S.pending[k];
@@ -879,6 +965,8 @@ function modalHtml() {
       ${it.youtube ? act("trash", "Remove YouTube film", "yt-remove", id, "red") : it.magnet ? act("trash", "Remove magnet film", "mg-remove", id, "red") : DELETE_ENABLED ? act("trash", "Delete from Drive", "delete-one", id, "red") : ""}`;
   } else if (m.type === "menu") {
     inner = `<h3>${esc(m.title)}</h3>${m.sub ? `<p class="dim" style="margin-top:0;word-break:break-word">${m.sub}</p>` : ""}${m.rows()}`;
+  } else if (m.type === "mg-where") {
+    inner = `<h3>Show it on</h3><p class="dim" style="margin-top:0">${esc(disp(m.item).title)}</p>${mgDevices(m, "yt-tv", m.item.id.endsWith("_0"), hereDevices())}<div class="btns">${m.tvs.size ? "" : `<span class="dim" style="margin-right:auto;align-self:center">Choose at least one</span>`}<button class="btn gold" data-act="mg-where-save" ${m.tvs.size ? "" : "disabled"}>Save</button></div>`;
   } else if (m.type === "add") {
     inner = `<h3>Add a film</h3>${act("magnet", "Magnet link", "mg-add")}${act("play", "YouTube film", "yt-add")}
       <p class="dim" style="font-size:.88rem">Films you put in your Google Drive folder show up by themselves.</p>`;
@@ -956,7 +1044,8 @@ function render() {
       ${S.linkParam ? `<p class="dim">Sign in to link the TV that showed code <b>${esc(S.linkParam)}</b>.</p>` : ""}${CREDIT}</div>${S.toast ? `<div class="toast">${esc(S.toast)}</div>` : ""}`;
     return;
   }
-  const views = { library: libraryView, series: seriesView, hidden: hiddenView, deleted: deletedView, notifications: notificationsView, attention: attentionView, settings: settingsView, tvs: tvsView };
+  if (S.modal?.type === "mg-add" && shownModal === S.modal && mgPatch(S.modal)) return;
+  const views = { library: libraryView, series: seriesView, hidden: hiddenView, deleted: deletedView, notifications: notificationsView, attention: attentionView, settings: settingsView, tvs: tvsView, magnets: magnetsView };
   // The page redraws itself whenever data arrives: what is being typed, and the place in an open window, stay as they are.
   const a = document.activeElement, typed = a && a.id && /^(INPUT|TEXTAREA)$/.test(a.tagName) && !["checkbox", "radio"].includes(a.type) ? { id: a.id, v: a.value, s: a.selectionStart, e: a.selectionEnd } : null;
   const place = shownModal === S.modal ? document.querySelector(".modal")?.scrollTop : 0, focusAct = a?.dataset?.act ? [a.dataset.act, a.dataset.id] : null, opened = shownModal !== S.modal && S.modal;
@@ -965,6 +1054,7 @@ function render() {
   root.innerHTML = `${topbar()}<main>${libStamp()}${views[S.view]()}</main>${navbar()}${selbar()}${drawer()}${modalHtml()}${popupsHtml()}${S.toast ? `<div class="toast">${esc(S.toast)}</div>` : ""}`;
   window.scrollTo(0, scrollY);
   const box = document.querySelector(".modal"); if (box && place) box.scrollTop = place;
+  if (S.modal?.type === "mg-add") { mgDrawn = magnetParts(S.modal); if (box) mgTyped(S.modal, box); }
   const back = typed && document.getElementById(typed.id);
   if (back) { back.value = typed.v; back.focus({ preventScroll: true }); try { back.setSelectionRange(typed.s, typed.e); } catch (e) {} }
   else if (opened && box) box.focus({ preventScroll: true });
@@ -973,7 +1063,7 @@ function render() {
 let shownModal = null;
 
 // ---------- actions ----------
-const find = id => allItems().find(i => i.id === id);
+const find = id => allItems().find(i => i.id === id) || magnetItems().find(i => i.id === id);
 const closeModal = () => { if (S.modal?.type === "mg-add") mgClose(S.modal); S.modal = null; render(); };
 function openRefetch(item) {
   S.modal = { type: "refetch", item, tab: "pick", loading: true, results: [], chosen: null, error: null, pasted: "", preview: null }; render();
@@ -1055,17 +1145,17 @@ const A = {
   },
   "yt-search": async () => {
     const m = S.modal, q = (document.getElementById("ytq")?.value || "").trim(); if (!m) return;
-    m.q = q; if (!q) { m.error = "Type the film name to search for."; return render(); }
+    m.q = m.shownQ = q; m.touched = true; if (!q) { m.error = "Type the film name to search for."; return render(); }
     await ytSearch(m, q, null); if (m.type === "mg-add") await mgRuntime(m);
   },
   "mg-add": () => {
-    const tvs = magnetTvs(), d = tvs.find(x => x.id === curTv()) || tvs.find(isOnline) || tvs[0], k = d ? d.space + "|" + d.id : null;
-    const m = S.modal = { type: "mg-add", link: "", tv: k, tvs: new Set(k ? [k] : []), checkId: null, res: null, index: null, results: null, chosen: null, runtime: null, error: null }; mgOpen(m); render();
+    const key = d => d.space + "|" + d.id, all = allDevices().filter(mgKind), cur = all.find(x => x.id === curTv()) || (all.length === 1 ? all[0] : null);
+    const testers = magnetTvs(), d = testers.find(isOnline) || testers.find(x => x.id === curTv()) || testers[0];
+    const m = S.modal = { type: "mg-add", link: "", tv: d ? key(d) : null, tvs: new Set(cur ? [key(cur)] : []), checkId: null, res: null, index: null, results: null, chosen: null, runtime: null, error: null }; mgOpen(m); render();
   },
   "mg-check": async () => {
-    const m = S.modal, text = (document.getElementById("mgl")?.value || "").trim(); if (!m) return;
-    m.link = text; m.error = null; m.res = null; m.index = null; m.results = null; m.chosen = null; m.all = false; m.checkId = null;
-    if (!magnetHash(text)) { m.error = "Paste a full magnet link. It starts with magnet:?xt=urn:btih:"; return render(); }
+    const m = S.modal, text = m?.link.trim(); if (!m || !m.tv || !magnetHash(text)) return;
+    m.error = null; m.res = null; m.index = null;
     m.checkId = Math.random().toString(36).slice(2) + Date.now().toString(36); m.heard = Date.now(); render();
     const id = m.checkId;
     try { await merge(mgDoc(m.tv, "settings"), { magnetOpenAt: Date.now(), magnetCheck: { id, link: text, at: Date.now() } }); }
@@ -1074,27 +1164,46 @@ const A = {
     const wait = setInterval(() => { if (S.modal !== m || m.checkId !== id || ["done", "failed"].includes(m.res?.state)) return clearInterval(wait); if (Date.now() - m.heard > (m.res ? 75000 : mgPhone(m) ? 120000 : 40000)) { clearInterval(wait); m.res = { ...(m.res || {}), state: "silent" }; render(); } }, 2000);
   },
   "mg-stop": () => { const m = S.modal; merge(mgDoc(m.tv, "settings"), { magnetCheck: { id: "stop-" + m.checkId, link: "", at: Date.now() } }).catch(() => {}); m.checkId = null; m.res = null; render(); },
-  "mg-again": () => { const m = S.modal; Object.assign(m, { link: "", checkId: null, res: null, index: null, results: null, chosen: null, error: null }); render(); },
   "mg-all": () => { S.modal.all = true; render(); },
-  "mg-pick": async el => { const m = S.modal, i = +el.dataset.i; m.chosen = m.chosen === i ? null : i; render(); await mgRuntime(m); },
+  "mg-pick": async el => { const m = S.modal, i = +el.dataset.i; m.touched = true; m.chosen = m.chosen === i ? null : i; render(); await mgRuntime(m); },
   "mg-go": async () => {
-    const m = S.modal, f = m && mgFile(m); if (!f || !m.tvs.size || m.busy) return;
-    const typed = (document.getElementById("ytq")?.value || m.q || "").trim(), pick = m.chosen != null ? (m.results || [])[m.chosen] : null, own = m.index === m.res.index;
-    const key = m.res.hash + "_" + f.i, name = (pick ? pick.title : typed || f.n).trim();
+    const m = S.modal, link = m?.link.trim(), hash = magnetHash(link); if (!hash || !m.tvs.size || m.busy) return;
+    const f = mgFile(m), pick = m.chosen != null ? (m.results || [])[m.chosen] : null, own = f && m.index === m.res.index;
+    const name = (pick ? pick.title : (m.q || "").trim() || f?.n || "").trim();
+    if (!name) { m.error = "Type the film's name first."; return render(); }
     m.busy = true; m.error = null; render();
     try {
       const bySpace = {}; m.tvs.forEach(k => { const [sp, id] = k.split("|"); (bySpace[sp] = bySpace[sp] || []).push(id); });
       for (const [sp, ids] of Object.entries(bySpace)) {
-        const data = { magnets: { [key]: { title: name, link: m.link, index: f.i, file: f.n, size: f.s, ms: (own && m.res.ms) || m.runtime || null, at: Date.now(), tvs: ids } } };
+        const ref = doc(db, "users", sp, "data", "overrides"), there = (await getDoc(ref)).data()?.magnets || {};
+        const h = m.res?.hash || hash, main = !!f && f === m.res.files[0], key = magnetKey(Object.keys(there), h, f ? f.i : 0, main), old = there[key];
+        const entry = { title: name, link, index: +key.split("_")[1], at: old?.at || Date.now(), ...(old ? { keptAt: Date.now() } : {}), tvs: [...new Set([...(old?.tvs || []), ...ids])] };
+        if (f) Object.assign(entry, { file: f.n, size: f.s }); else if (!old) entry.file = magnetName(link);
+        const ms = (own && m.res.ms) || m.runtime; if (ms && !(old?.ms && !own)) entry.ms = ms;
+        const data = { magnets: { [key]: entry } };
         if (pick) data.tmdb = { ["mg:" + key]: { id: pick.id, type: "movie", title: pick.title, year: pick.year || null, poster: pick.poster || null } };
-        await merge(doc(db, "users", sp, "data", "overrides"), data);
+        await merge(ref, data);
       }
-      closeModal(); toast("Added. It shows up there within a few minutes.");
+      closeModal(); toast("Added. It shows up there within a few minutes of opening SS Talkies.");
     } catch (e) { m.busy = false; m.error = "Couldn't add it: " + (e.code || e.message); render(); }
   },
+  "mg-more": el => {
+    const it = find(el.dataset.id); if (!it) return; const d = disp(it), id = `data-id="${esc(it.id)}"`;
+    S.modal = { type: "menu", title: d.title, sub: esc(it.fileName), rows: () => act("tv", "Choose where it shows", "mg-where", id) + act("search", d.matched ? "Wrong film? Choose the right one" : "Choose the right film", "refetch", id) + act("edit", "Rename", "rename", id) + act("magnet", "Copy the link", "mg-copy", id) + act("trash", "Remove", "mg-remove", id, "red") }; render();
+  },
+  "mg-where": el => {
+    const it = find(el.dataset.id), sp = S.space || S.user.uid, on = S.overrides.magnets[it.id.slice(3)]?.tvs || [];
+    S.modal = { type: "mg-where", item: it, tvs: new Set(hereDevices().filter(d => on.includes(d.id)).map(d => sp + "|" + d.id)) }; render();
+  },
+  "mg-where-save": async () => {
+    const m = S.modal; if (!m.tvs.size) return;
+    await merge(uidRef("data", "overrides"), { magnets: { [m.item.id.slice(3)]: { tvs: [...m.tvs].map(k => k.split("|")[1]) } } });
+    closeModal(); toast("Saved.");
+  },
+  "mg-copy": async el => { const e = S.overrides.magnets[el.dataset.id.slice(3)]; try { await navigator.clipboard.writeText(e.link); S.modal = null; toast("Link copied."); } catch (x) { toast("This browser didn't allow copying."); } },
   "mg-remove": el => {
     const id = el.dataset.id, key = id.slice(3);
-    S.modal = { type: "confirm", title: "Remove this magnet film?", body: `<p>${esc(names([id])[0])} disappears from the TVs.</p>`, ok: "Remove",
+    S.modal = { type: "confirm", title: "Remove this magnet film?", body: `<p>${esc(disp(find(id)).title)} disappears from every TV and phone. Copies downloaded on a phone stay there.</p>`, ok: "Remove",
       run: async () => { await merge(uidRef("data", "overrides"), { magnets: { [key]: deleteField() }, tmdb: { [id]: deleteField() }, titles: { [id]: deleteField() }, hidden: arrayRemove(id) }); toast("Removed."); } };
     render();
   },
@@ -1233,6 +1342,7 @@ const A = {
   },
   scan: () => openScanner(),
   "delete-soon": () => toast("Deleting from Google Drive is coming soon. For now, delete it in Drive yourself, or press Keep."),
+  "mg-keep": async el => { await merge(uidRef("data", "overrides"), { magnets: { [el.dataset.id.slice(3)]: { keptAt: Date.now() } } }); toast(`Kept. You'll be asked again in ${MAGNET_DAYS} days.`); },
   "keep-item": async el => { await merge(uidRef("data", "overrides"), { reviewed: arrayUnion(el.dataset.id) }); toast("Kept. You won't be asked about it again."); },
   "keep-all": async () => { const ids = stale().map(x => x.it.id); if (!ids.length) return; await merge(uidRef("data", "overrides"), { reviewed: arrayUnion(...ids) }); toast("Kept. You won't be asked about these again."); },
   "mute-tv": async el => {
@@ -1266,7 +1376,7 @@ const A = {
 document.addEventListener("click", e => { const el = e.target.closest("[data-act]"); if (!el || el.tagName === "SELECT" || el.type === "checkbox" && el.dataset.act === "set") return; const f = A[el.dataset.act]; if (f) Promise.resolve(f(el, e)).catch(err => toast("Something went wrong: " + (err.message || err))); });
 document.addEventListener("change", e => { const el = e.target;
   if (el.id === "tvsel") { const [sp, id] = el.value.split("|"); A["pick-tv"]({ dataset: { sp, id } }); return; }
-  if (el.id === "mgtv") { const m = S.modal; mgClose(m); m.tv = el.value; m.tvs = new Set([el.value]); m.checkId = null; m.res = null; mgOpen(m); render(); return; }
+  if (el.id === "mgtv") { const m = S.modal; mgClose(m); m.tv = el.value; m.checkId = null; m.res = null; mgOpen(m); render(); return; }
   if (el.id === "mgf") { S.modal.index = +el.value; render(); return; }
   if (el.dataset?.act === "wg") { A.wg(el).catch(err => toast("Something went wrong: " + (err.message || err))); return; } if (el.dataset?.act === "set" && el.tagName !== "TEXTAREA") A.set(el); if (el.id === "sort" || el.id === "filter" || el.id === "grp") { if (el.id === "sort") S.sort = el.value; else if (el.id === "filter") S.filter = el.value; else S.group = el.checked; savePrefs(); render(); } });
 document.addEventListener("keydown", e => {
@@ -1274,8 +1384,8 @@ document.addEventListener("keydown", e => {
   if ((e.key === "Enter" || e.key === " ") && e.target.getAttribute?.("role") === "button") { e.preventDefault(); e.target.click(); return; }
   // Tab stays inside an open window.
   if (e.key === "Tab") { const w = document.querySelector(".modal-bg"); if (w) { const f = [...w.querySelectorAll("button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex='0']")]; if (f.length) { const i = f.indexOf(document.activeElement); if (e.shiftKey ? i <= 0 : i === f.length - 1 || i < 0) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); } } } }
-  if (e.target.id === "mgl" && e.key === "Enter") { e.preventDefault(); A["mg-check"](); return; } if (e.key === "Enter" && e.target.id === "rfq") { e.preventDefault(); A["rf-search"](); } if (e.key === "Enter" && e.target.id === "ytl") { e.preventDefault(); A["yt-look"](); } if (e.key === "Enter" && e.target.id === "ytq") { e.preventDefault(); A["yt-search"](); } });
-document.addEventListener("input", e => { if (e.target.tagName === "TEXTAREA" && e.target.dataset?.act === "set") { const k = e.target.dataset.key, v = e.target.value, cur = S.status?.current?.[k]; if (String(v) === String(cur ?? "")) delete S.pending[k]; else S.pending[k] = v; const sb = document.querySelector('[data-act="sync"]'); if (sb) sb.disabled = !Object.keys(S.pending).length; return; } if (e.target.id === "code" || e.target.id === "joincode") { const f = fmtCode(e.target.value); if (e.target.value !== f) e.target.value = f; return; } if (e.target.id === "q") { S.q = e.target.value; document.getElementById("gridbox").innerHTML = gridHtml(); } });
+  if (e.target.id === "mgl" && e.key === "Enter") { e.preventDefault(); return; } if (e.key === "Enter" && e.target.id === "rfq") { e.preventDefault(); A["rf-search"](); } if (e.key === "Enter" && e.target.id === "ytl") { e.preventDefault(); A["yt-look"](); } if (e.key === "Enter" && e.target.id === "ytq") { e.preventDefault(); A["yt-search"](); } });
+document.addEventListener("input", e => { if (e.target.id === "ytq" && S.modal?.type === "mg-add") { S.modal.q = e.target.value; S.modal.touched = true; return; } if (e.target.id === "mgl") { mgLink(S.modal, e.target.value); return; } if (e.target.tagName === "TEXTAREA" && e.target.dataset?.act === "set") { const k = e.target.dataset.key, v = e.target.value, cur = S.status?.current?.[k]; if (String(v) === String(cur ?? "")) delete S.pending[k]; else S.pending[k] = v; const sb = document.querySelector('[data-act="sync"]'); if (sb) sb.disabled = !Object.keys(S.pending).length; return; } if (e.target.id === "code" || e.target.id === "joincode") { const f = fmtCode(e.target.value); if (e.target.value !== f) e.target.value = f; return; } if (e.target.id === "q") { S.q = e.target.value; document.getElementById("gridbox").innerHTML = gridHtml(); } });
 
 // ---------- back button, install, offline shell ----------
 // Back closes what is open on top, then returns to the library; from there it leaves.
